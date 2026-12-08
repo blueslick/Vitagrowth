@@ -19,7 +19,7 @@ export default function MoodPicker({ value, onChange }: Props) {
         return (
           <button key={m} role="radio" aria-checked={on} aria-label={names[m]} onClick={() => onChange(m)}
             style={{
-              flex: 1, padding: '8px 0 6px', borderRadius: theme.radius, cursor: 'pointer', fontFamily: 'inherit', border: 'none',
+              flex: 1, display: 'grid', justifyItems: 'center', gap: 2, padding: '10px 0 8px', borderRadius: theme.radius, cursor: 'pointer', fontFamily: 'inherit', border: 'none',
               background: on ? moodColor(m) : theme.card,
             }}>
             <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
