@@ -104,3 +104,25 @@ export function buildMealName(
   const name = `Shared: ${parts.join(', ')}`;
   return name.length <= maxLength ? name : `${name.slice(0, maxLength - 1).trimEnd()}…`;
 }
+
+// ---- Meal time (T44) ----
+// lib/types.ts has no slot field, so the slot goes in front of each saved meal's name: "Lunch: Chicken rice".
+export const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'] as const;
+export type MealSlot = (typeof MEAL_SLOTS)[number];
+
+// The slot to preselect for an hour of the day (0-23): breakfast until 10:59, lunch until 14:59,
+// a snack until 16:59, dinner until 21:59, then a snack again.
+export function defaultSlot(hour: number): MealSlot {
+  if (hour >= 5 && hour < 11) return 'Breakfast';
+  if (hour >= 11 && hour < 15) return 'Lunch';
+  if (hour >= 15 && hour < 17) return 'Snack';
+  if (hour >= 17 && hour < 22) return 'Dinner';
+  return 'Snack';
+}
+
+// "Lunch: Chicken rice", cut to maxLength with an ellipsis. A shared dish passes its portion,
+// for example "Dinner: 1/4 Steamed fish"; leave it empty for a whole item.
+export function slotMealName(slot: MealSlot, name: string, portionLabel = '', maxLength = 80): string {
+  const full = `${slot}: ${portionLabel ? `${portionLabel} ` : ''}${name.trim()}`;
+  return full.length <= maxLength ? full : `${full.slice(0, maxLength - 1).trimEnd()}…`;
+}

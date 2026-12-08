@@ -1,10 +1,10 @@
 // POST /api/meal-dishes (T41, Dan)
 // Body: { images?: string[]; text?: string }
-//       1 to 4 photos (base64 or data URLs) and/or a note such as "4 people sharing".
-// Reply: { dishes: [{ name, kcal, protein_g, carbs_g, fat_g, confidence }], people: number | null }
+//       1 to 4 photos (base64 or data URLs), each a different food or drink, and/or a note.
+// Reply: { dishes: [{ name, kcal, protein_g, carbs_g, fat_g, confidence, ingredients? }], people: number | null }
 //      | { error: 'not_food' }    -> screen says "that doesn't look like food"
 //      | { error: 'scan_failed' } -> screen lets the user add the dishes by hand
-// Claude only estimates each whole dish. The portion for the user is worked out by code on the screen.
+// Claude only estimates each item. Totals, shares and shared-dish portions are worked out by code on the screen.
 import { callClaude, parseImage, type ContentBlock } from '../_lib/claude';
 import {
   CLAUDE_TIMEOUT_MS,
@@ -54,11 +54,11 @@ export async function POST(req: Request) {
     content.push({
       type: 'text',
       text: text
-        ? `Photos of the table: ${images.length}.\nNote from the user: ${text}`
-        : `Photos of the table: ${images.length}.\nList the dishes in these photos.`,
+        ? `Photos: ${images.length}.\nNote from the user: ${text}`
+        : `Photos: ${images.length}.\nList the foods and drinks in these photos.`,
     });
   } else {
-    content.push({ type: 'text', text: `Description of the table: ${text}` });
+    content.push({ type: 'text', text: `What the user had: ${text}` });
   }
 
   // Up to two tries inside one time budget, as in meal-scan: a try that errors or returns a reply

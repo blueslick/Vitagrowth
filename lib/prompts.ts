@@ -130,22 +130,22 @@ export function parseCoachReply(reply: string): string | null {
   return text;
 }
 
-// ---- Shared dishes (T41) -----------------------------------------------------------
-// Used by app/api/meal-dishes. Claude lists the dishes and estimates each WHOLE dish.
-// The portion for the user is worked out by code (app/log/_logic/shared-dishes.ts).
+// ---- Several things / shared dishes (T41, T44) -----------------------------------------------------------
+// Used by app/api/meal-dishes. Claude lists each item (key 'dishes') and estimates the whole amount shown.
+// Sums, shares and the user's portion of a shared dish are worked out by code (app/log/_logic/shared-dishes.ts).
 export const MAX_SHARED_DISHES = 8;
 
-export const MEAL_DISHES_SYSTEM = `You list the dishes on a table where several people share food, from one to four photos and an optional note.
+export const MEAL_DISHES_SYSTEM = `You list each separate food or drink a person had in one sitting, from one to four photos and an optional note.
 Reply with JSON only, no other text, in exactly this shape:
-{"is_food": true, "people": 4, "dishes": [{"name": "short dish name", "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0, "confidence": "low|medium|high"}]}
+{"is_food": true, "people": null, "dishes": [{"name": "short item name", "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0, "confidence": "low|medium|high", "ingredients": ["main ingredient"]}]}
 Rules:
-- List each distinct dish once, at most ${MAX_SHARED_DISHES} dishes. If the same dish is in more than one photo, list it once. Merge tiny sides into one dish.
-- Estimate the WHOLE dish as served on the table, not one person's share.
-- Individual bowls of rice or noodles count as one dish: add them up and name it like "Steamed rice (4 bowls)".
-- "people" is how many people are eating, taken from the note first, otherwise from what you can see. Use null if neither tells you. Never guess a number.
-- If the user gives dishes, amounts, people or cooking details in the note, use them over what the photos suggest, and include hidden calories they mention (oil, sauces).
+- Each photo usually shows a different item (a plate, a drink, a snack): give one entry per item. A photo with several separate dishes gives several entries. If the same item is in more than one photo, list it once. At most ${MAX_SHARED_DISHES} entries.
+- Estimate the whole amount shown in the photo, or described in the note.
+- "ingredients" is up to 6 short main ingredients, or [] if you cannot tell.
+- "people" is how many people share the food, only if the note says so or a shared table is clearly shown. Otherwise null. Never guess a number.
+- If the user gives items, amounts, people or cooking details in the note, use them over what the photos suggest, and include hidden calories they mention (oil, sauces, sugar in drinks).
 - Round kcal to the nearest 10 and grams to the nearest whole number.
-- For each dish, kcal must be within 10% of 4*protein_g + 4*carbs_g + 9*fat_g.
+- For each entry, kcal must be within 10% of 4*protein_g + 4*carbs_g + 9*fat_g.
 - If the photos or note are not food or drink, reply {"is_food": false}.
 - Never add advice or comments.`;
 
@@ -156,6 +156,7 @@ export interface SharedDishEstimate {
   carbs_g: number;
   fat_g: number;
   confidence: 'low' | 'medium' | 'high';
+  ingredients?: string[];
 }
 
 export type DishesScanResult =
@@ -183,6 +184,13 @@ export function parseDishesReply(reply: string): DishesScanResult | null {
     if ((x.kcal as number) >= 2500) return null;
     if ((x.protein_g as number) > 500 || (x.carbs_g as number) > 500 || (x.fat_g as number) > 500) return null;
     if (typeof x.name !== 'string' || x.name.trim() === '') return null;
+    // Ingredients are optional and only shown, so a bad list is dropped rather than failing the reply.
+    const ingredients = Array.isArray(x.ingredients)
+      ? (x.ingredients as unknown[])
+          .filter((i): i is string => typeof i === 'string' && i.trim() !== '')
+          .map((i) => i.trim().slice(0, 40))
+          .slice(0, 6)
+      : [];
     dishes.push({
       name: x.name.trim().slice(0, 60),
       kcal: Math.round(x.kcal as number),
@@ -193,6 +201,7 @@ export function parseDishesReply(reply: string): DishesScanResult | null {
         x.confidence === 'low' || x.confidence === 'medium' || x.confidence === 'high'
           ? x.confidence
           : 'low',
+      ...(ingredients.length > 0 ? { ingredients } : {}),
     });
   }
 

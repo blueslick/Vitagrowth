@@ -1,10 +1,11 @@
-// State and actions for the Shared dishes screen (T41, Dan). No markup here: the page renders this.
-// Claude only lists the dishes. Every portion and total comes from shared-dishes.ts.
+// State and actions for the "Several things" screen (T44 + T41, Dan). No markup here: the page renders this.
+// Claude only estimates each item. Every sum, share, portion and saved number comes from code
+// (shared-dishes.ts). Each item is saved as its own Meal entry with the meal time as a name prefix.
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
-import type { Meal } from '@/lib/types';
+import { useMemo, useRef, useState } from 'react';
+import type { LogEntry, Meal } from '@/lib/types';
 import { entriesOn, useAppState } from '@/lib/store';
 import { todayStr } from '@/lib/dates';
 import { requestDishes } from './dishes-api';
@@ -12,66 +13,93 @@ import { readPhoto, type PhotoData } from './photo';
 import { saveLogEntry, newEntryId, useRequireProfile } from './store';
 import { MAX_MACRO_G, MAX_MEAL_KCAL, MAX_NAME_LENGTH, parseWhole } from './limits';
 import {
+  MEAL_SHARE_OF_REMAINING,
   MAX_PEOPLE,
-  buildMealName,
   cleanPeople,
-  portionsDiffer,
+  defaultSlot,
+  formatPortion,
   recommendPortions,
-  stepPortion,
+  scaleDish,
+  slotMealName,
   totalsFor,
   type DishFigures,
+  type MealSlot,
   type SharedDish,
 } from './shared-dishes';
 
 export const MAX_PHOTOS = 4;
 // Photos together stay under the route's 4,000,000 character cap (Vercel's body limit is 4.5 MB).
 const MAX_TOTAL_PHOTO_CHARS = 3_800_000;
-// How many dishes one table can hold; matches what the route accepts from Claude.
-export const MAX_DISHES = 8;
+// How many items one sitting can hold; matches what the route accepts from Claude.
+export const MAX_ITEMS = 8;
 
 export type SharedPhase = 'input' | 'loading' | 'review' | 'not_food';
 
-export interface ReviewDish extends SharedDish {
+export interface Item extends SharedDish {
+  id: number;
   confidence?: 'low' | 'medium' | 'high';
-  manual: boolean; // typed in by the user: no macro estimate, stored as 0 g
+  ingredients?: string[];
+  manual: boolean;      // typed in by the user: no macro estimate, stored as 0 g
+  shared: boolean;      // true = a shared dish, so only a portion of it is eaten
+  est: DishFigures;     // Claude's original numbers; edited calories scale the macros from these
+  kcalText: string;     // what is typed in the calories box
 }
-export interface ManualDishDraft { name: string; kcal: string }
+export interface ManualItemDraft { name: string; kcal: string }
 
-const EMPTY_MANUAL: ManualDishDraft = { name: '', kcal: '' };
+const EMPTY_MANUAL: ManualItemDraft = { name: '', kcal: '' };
+
+// A copy of the map without one id.
+function withoutKey(map: Record<number, number>, id: number): Record<number, number> {
+  const copy = { ...map };
+  delete copy[id];
+  return copy;
+}
+
+export const isKcalValid = (item: Item) => parseWhole(item.kcalText, 0, MAX_MEAL_KCAL) !== null;
 
 export function useSharedDishes() {
   const router = useRouter();
   useRequireProfile();
   const appState = useAppState();
+  const nextId = useRef(1);
 
   const [phase, setPhase] = useState<SharedPhase>('input');
   const [photos, setPhotos] = useState<PhotoData[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [text, setText] = useState('');
-  const [dishes, setDishes] = useState<ReviewDish[]>([]);
+  const [items, setItems] = useState<Item[]>([]);
   const [people, setPeopleState] = useState(2);
-  // null = use the recommendation; a list = the user stepped at least one portion.
-  const [chosen, setChosen] = useState<number[] | null>(null);
-  // Dishes added or removed by hand count as an edit even if the portions match.
-  const [dishesEdited, setDishesEdited] = useState(false);
-  const [manual, setManual] = useState<ManualDishDraft>(EMPTY_MANUAL);
+  // Portions the user picked for shared items, by item id. Anything missing uses the recommendation.
+  const [choice, setChoice] = useState<Record<number, number>>({});
+  const [slot, setSlot] = useState<MealSlot>(() => defaultSlot(new Date().getHours()));
+  const [manual, setManual] = useState<ManualItemDraft>(EMPTY_MANUAL);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Calories left today = the plan's target minus the meals already logged today.
+  // Today so far, read only from the store: the plan's target and the meals already logged today.
   const target = appState?.plan.calorieTarget ?? 0;
   const eatenToday = appState
     ? entriesOn(appState, todayStr()).reduce((s, e) => (e.type === 'meal' ? s + e.data.kcal : s), 0)
     : 0;
   const remaining = Math.max(0, target - eatenToday);
 
-  const recommended = useMemo(
-    () => recommendPortions(dishes, people, remaining),
-    [dishes, people, remaining],
+  // Recommended portion for each shared item. Items that are not shared use their share of the
+  // meal budget first, and what is left is what the shared dishes may take.
+  const recommended = useMemo(() => {
+    const shared = items.filter((i) => i.shared);
+    const wholeKcal = items.filter((i) => !i.shared).reduce((s, i) => s + i.kcal, 0);
+    const budgetLeft = Math.max(0, MEAL_SHARE_OF_REMAINING * remaining - wholeKcal);
+    const picks = recommendPortions(shared, people, budgetLeft / MEAL_SHARE_OF_REMAINING);
+    return new Map(shared.map((i, n) => [i.id, picks[n]]));
+  }, [items, people, remaining]);
+
+  const portions = items.map((i) => (i.shared ? (choice[i.id] ?? recommended.get(i.id) ?? 1) : 1));
+  const parts = items.map((i, n) => scaleDish(i, portions[n]));
+  const totals = useMemo(
+    () => totalsFor(items, items.map((i) => (i.shared ? (choice[i.id] ?? recommended.get(i.id) ?? 1) : 1))),
+    [items, choice, recommended],
   );
-  const portions = chosen ?? recommended;
-  const totals: DishFigures = useMemo(() => totalsFor(dishes, portions), [dishes, portions]);
-  const edited = dishesEdited || (chosen !== null && portionsDiffer(chosen, recommended));
+  const hasSharedChange = items.some((i) => i.shared && choice[i.id] !== undefined && choice[i.id] !== recommended.get(i.id));
 
   const hasInput = photos.length > 0 || text.trim() !== '';
   const canAnalyse = hasInput && phase !== 'loading';
@@ -120,26 +148,33 @@ export function useSharedDishes() {
         return;
       }
       if ('error' in reply) {
-        openManual("We couldn't read that table. Add the dishes yourself.");
+        openManual("We couldn't read that. Add what you had yourself.");
         return;
       }
-      setDishes(reply.dishes.map((d) => ({ ...d, manual: false })));
+      setItems(
+        reply.dishes.map((d) => ({
+          ...d,
+          id: nextId.current++,
+          manual: false,
+          shared: false,
+          est: { kcal: d.kcal, protein_g: d.protein_g, carbs_g: d.carbs_g, fat_g: d.fat_g },
+          kcalText: String(d.kcal),
+        })),
+      );
       setPeopleState(cleanPeople(reply.people));
-      setChosen(null);
-      setDishesEdited(false);
+      setChoice({});
       setPhase('review');
     } catch {
-      openManual('Estimate unavailable right now. Add the dishes yourself.');
+      openManual('Estimate unavailable right now. Add what you had yourself.');
     }
   }
 
-  // Opens the review screen with no dishes, so the user can type them in. Used when the scan fails.
+  // Opens the review screen with no items, so the user can type them in. Used when the scan fails.
   function openManual(message: string | null = null) {
     setNotice(message);
-    setDishes([]);
+    setItems([]);
     setPeopleState(cleanPeople(null));
-    setChosen(null);
-    setDishesEdited(false);
+    setChoice({});
     setManual(EMPTY_MANUAL);
     setPhase('review');
   }
@@ -150,98 +185,128 @@ export function useSharedDishes() {
   }
 
   // ---- review screen ----
-  function setPeople(n: number) {
-    setPeopleState(Math.min(MAX_PEOPLE, Math.max(1, Math.round(n))));
-    setChosen(null); // a new headcount means a new recommendation
+  function setItemKcal(id: number, value: string) {
+    setItems((list) =>
+      list.map((i) => {
+        if (i.id !== id) return i;
+        const n = parseWhole(value, 0, MAX_MEAL_KCAL);
+        if (n === null) return { ...i, kcalText: value };
+        // Edited calories scale the macros from Claude's numbers, so the three stay in step.
+        const k = i.est.kcal > 0 ? n / i.est.kcal : 1;
+        return {
+          ...i,
+          kcalText: value,
+          kcal: n,
+          protein_g: Math.round(i.est.protein_g * k),
+          carbs_g: Math.round(i.est.carbs_g * k),
+          fat_g: Math.round(i.est.fat_g * k),
+        };
+      }),
+    );
   }
 
-  function stepDish(index: number, direction: 1 | -1) {
-    setChosen(portions.map((p, i) => (i === index ? stepPortion(p, direction) : p)));
+  function toggleShared(id: number) {
+    setItems((list) => list.map((i) => (i.id === id ? { ...i, shared: !i.shared } : i)));
+    setChoice((c) => withoutKey(c, id));
+  }
+
+  function setPortion(id: number, portion: number) {
+    setChoice((c) => ({ ...c, [id]: portion }));
+  }
+
+  function setPeople(n: number) {
+    setPeopleState(Math.min(MAX_PEOPLE, Math.max(1, Math.round(n))));
+    setChoice({}); // a new headcount means new recommendations
   }
 
   function recalculate() {
-    setChosen(null);
+    setChoice({});
   }
 
-  function removeDish(index: number) {
-    setDishes((list) => list.filter((_, i) => i !== index));
-    setChosen(null);
-    setDishesEdited(true);
+  function removeItem(id: number) {
+    setItems((list) => list.filter((i) => i.id !== id));
+    setChoice((c) => withoutKey(c, id));
   }
 
-  function updateManual(field: keyof ManualDishDraft, value: string) {
+  function updateManual(field: keyof ManualItemDraft, value: string) {
     setManual((m) => ({ ...m, [field]: value }));
   }
 
-  function addManualDish() {
+  function addManualItem() {
     const name = manual.name.trim();
     const kcal = parseWhole(manual.kcal, 0, MAX_MEAL_KCAL);
     if (name === '' || name.length > 60) {
-      setNotice('Give the dish a name (up to 60 characters).');
+      setNotice('Give it a name (up to 60 characters).');
       return;
     }
     if (kcal === null) {
       setNotice(`Calories must be a whole number up to ${MAX_MEAL_KCAL}.`);
       return;
     }
-    if (dishes.length >= MAX_DISHES) {
-      setNotice(`A table can hold up to ${MAX_DISHES} dishes here.`);
+    if (items.length >= MAX_ITEMS) {
+      setNotice(`Up to ${MAX_ITEMS} items fit in one go.`);
       return;
     }
     setNotice(null);
-    // Typed dishes have no macro estimate, so they are stored as 0 g (same as the manual meal form).
-    setDishes((list) => [...list, { name, kcal, protein_g: 0, carbs_g: 0, fat_g: 0, manual: true }]);
-    setChosen(null);
-    setDishesEdited(true);
+    // Typed items have no macro estimate, so they are stored as 0 g (same as the manual meal form).
+    setItems((list) => [
+      ...list,
+      {
+        id: nextId.current++, name, kcal, protein_g: 0, carbs_g: 0, fat_g: 0,
+        manual: true, shared: false, est: { kcal, protein_g: 0, carbs_g: 0, fat_g: 0 }, kcalText: String(kcal),
+      },
+    ]);
     setManual(EMPTY_MANUAL);
   }
 
   function confirm() {
-    if (dishes.length === 0 || totals.kcal <= 0) {
-      setNotice('Choose a portion of at least one dish.');
+    if (items.length === 0 || totals.kcal <= 0) {
+      setNotice('Add at least one item with calories.');
       return;
     }
-    if (
-      totals.kcal > MAX_MEAL_KCAL ||
-      totals.protein_g > MAX_MACRO_G ||
-      totals.carbs_g > MAX_MACRO_G ||
-      totals.fat_g > MAX_MACRO_G
-    ) {
-      setNotice(`That is more than one meal can hold (up to ${MAX_MEAL_KCAL} kcal). Lower a portion.`);
+    if (!items.every(isKcalValid)) {
+      setNotice(`Use whole numbers for calories, up to ${MAX_MEAL_KCAL}.`);
       return;
     }
-    const aiRead = dishes.some((d) => !d.manual);
-    const source: Meal['source'] = !aiRead ? 'manual' : photos.length > 0 ? 'photo' : 'text';
-    setSaving(true);
-    setNotice(null);
-    try {
-      saveLogEntry({
+    const entries: LogEntry[] = [];
+    for (const [n, item] of items.entries()) {
+      const part = parts[n];
+      if (part.kcal > MAX_MEAL_KCAL || part.protein_g > MAX_MACRO_G || part.carbs_g > MAX_MACRO_G || part.fat_g > MAX_MACRO_G) {
+        setNotice(`${item.name} is more than one meal can hold. Lower its calories or portion.`);
+        return;
+      }
+      const source: Meal['source'] = item.manual ? 'manual' : photos.length > 0 ? 'photo' : 'text';
+      const edited = item.kcal !== item.est.kcal || (item.shared && portions[n] !== recommended.get(item.id));
+      const portionLabel = item.shared && portions[n] < 1 ? formatPortion(portions[n]) : '';
+      entries.push({
         id: newEntryId(),
         date: todayStr(),
         type: 'meal',
         data: {
-          name: buildMealName(dishes, portions, MAX_NAME_LENGTH),
-          kcal: totals.kcal,
-          protein_g: totals.protein_g,
-          carbs_g: totals.carbs_g,
-          fat_g: totals.fat_g,
-          source,
-          edited,
+          name: slotMealName(slot, item.name, portionLabel, MAX_NAME_LENGTH),
+          kcal: part.kcal, protein_g: part.protein_g, carbs_g: part.carbs_g, fat_g: part.fat_g,
+          source, edited,
         },
       });
+    }
+    setSaving(true);
+    setNotice(null);
+    try {
+      for (const entry of entries) saveLogEntry(entry);
       router.push('/');
     } catch {
       setSaving(false);
-      setNotice("Couldn't save this meal. Try again.");
+      setNotice("Couldn't save everything. Check Home before trying again.");
     }
   }
 
   return {
     // view state
-    phase, photos, photoError, text, dishes, people, portions, recommended, totals, edited,
-    manual, notice, saving, canAnalyse, remaining, target, eatenToday,
+    phase, photos, photoError, text, items, people, portions, parts, totals, recommended, slot,
+    manual, notice, saving, canAnalyse, remaining, target, eatenToday, hasSharedChange,
     // actions
-    setText, addPhotos, removePhoto, analyse, openManual, tryAgain,
-    setPeople, stepDish, recalculate, removeDish, updateManual, addManualDish, confirm,
+    setText, addPhotos, removePhoto, analyse, openManual, tryAgain, setSlot,
+    setItemKcal, toggleShared, setPortion, setPeople, recalculate, removeItem,
+    updateManual, addManualItem, confirm,
   };
 }

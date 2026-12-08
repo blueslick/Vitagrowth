@@ -3,10 +3,12 @@ import { test } from "node:test";
 import {
   buildMealName,
   cleanPeople,
+  defaultSlot,
   formatPortion,
   portionsDiffer,
   recommendPortions,
   scaleDish,
+  slotMealName,
   stepPortion,
   totalsFor,
 } from "../app/log/_logic/shared-dishes.ts";
@@ -162,4 +164,25 @@ test("parseDishesReply drops a bad headcount and defaults a bad confidence", () 
     assert.equal(r.people, null);
     assert.equal(r.dishes[0].confidence, "low");
   }
+});
+
+test("parseDishesReply keeps up to 6 clean ingredients and drops a bad list", () => {
+  const good = parseDishesReply(reply({ is_food: true, dishes: [{ ...okDish, ingredients: [" rice ", "", 4, "chicken"] }] }));
+  assert.ok(good && "dishes" in good);
+  assert.deepEqual(good.dishes[0].ingredients, ["rice", "chicken"]);
+  const bad = parseDishesReply(reply({ is_food: true, dishes: [{ ...okDish, ingredients: "rice" }] }));
+  assert.ok(bad && "dishes" in bad);
+  assert.equal("ingredients" in bad.dishes[0], false);
+});
+
+test("defaultSlot follows the time of day", () => {
+  assert.deepEqual([6, 10, 11, 14, 15, 16, 17, 21, 22, 23, 2].map(defaultSlot),
+    ["Breakfast", "Breakfast", "Lunch", "Lunch", "Snack", "Snack", "Dinner", "Dinner", "Snack", "Snack", "Snack"]);
+});
+
+test("slotMealName puts the slot first, then the portion, and stays within the limit", () => {
+  assert.equal(slotMealName("Lunch", " Chicken rice "), "Lunch: Chicken rice");
+  assert.equal(slotMealName("Dinner", "Steamed fish", "1/4"), "Dinner: 1/4 Steamed fish");
+  const long = slotMealName("Snack", "x".repeat(200));
+  assert.equal(long.length <= 80 && long.endsWith("…"), true);
 });
