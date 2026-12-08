@@ -4,7 +4,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { Meal } from '@/lib/types';
-import type { Portion } from '@/lib/prompts';
+import { PARTIAL_MAX, type MealNumbers, type Portion } from '@/lib/prompts';
 import { todayStr } from '@/lib/dates';
 import { requestMealScan, type MealEstimate } from './meal-api';
 import { readPhoto, type PhotoData } from './photo';
@@ -15,6 +15,8 @@ export type MealPhase = 'input' | 'loading' | 'estimate' | 'not_food' | 'manual'
 export type EstimateField = 'name' | 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g';
 export type ManualField = 'name' | 'kcal';
 export type ScanMode = 'quick' | 'detailed';
+// T39: which numbers to log when the meal looks partly eaten.
+export type Serving = 'plate' | 'full';
 
 // Editable copy of the estimate; numbers are strings while the user types.
 export interface EstimateDraft {
@@ -34,6 +36,7 @@ export function useMealScan() {
   const [photo, setPhoto] = useState<PhotoData | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<MealEstimate | null>(null);
+  const [serving, setServing] = useState<Serving>('plate');
   const [source, setSource] = useState<Meal['source']>('text');
   const [draft, setDraft] = useState<EstimateDraft>({ name: '', kcal: '', protein_g: '', carbs_g: '', fat_g: '' });
   const [manual, setManual] = useState<ManualDraft>(EMPTY_MANUAL);
@@ -79,6 +82,7 @@ export function useMealScan() {
         return;
       }
       setEstimate(reply);
+      setServing('plate');
       setSource(usedPhoto ? 'photo' : 'text');
       setDraft({
         name: reply.name,
@@ -98,6 +102,26 @@ export function useMealScan() {
     setNotice(message);
     setManual(EMPTY_MANUAL);
     setPhase('manual');
+  }
+
+  // The estimate is for a partly eaten meal when Claude gave a full-meal estimate too.
+  const partial =
+    estimate?.full_meal && estimate.portion_visible !== undefined && estimate.portion_visible <= PARTIAL_MAX
+      ? { portion: estimate.portion_visible, plate: estimate as MealNumbers, full: estimate.full_meal }
+      : null;
+
+  // Switching replaces the number fields with that serving's numbers (the name stays).
+  function chooseServing(which: Serving) {
+    if (!partial) return;
+    const n = which === 'full' ? partial.full : partial.plate;
+    setServing(which);
+    setDraft((d) => ({
+      ...d,
+      kcal: String(n.kcal),
+      protein_g: String(n.protein_g),
+      carbs_g: String(n.carbs_g),
+      fat_g: String(n.fat_g),
+    }));
   }
 
   function updateDraft(field: EstimateField, value: string) {
@@ -136,12 +160,14 @@ export function useMealScan() {
       setNotice(`Use whole numbers only: calories up to ${MAX_MEAL_KCAL}, macros up to ${MAX_MACRO_G} g.`);
       return;
     }
+    // "Edited" is measured against the serving the user picked.
+    const base: MealNumbers = serving === 'full' && partial ? partial.full : estimate;
     const edited =
       name !== estimate.name ||
-      kcal !== estimate.kcal ||
-      protein !== estimate.protein_g ||
-      carbs !== estimate.carbs_g ||
-      fat !== estimate.fat_g;
+      kcal !== base.kcal ||
+      protein !== base.protein_g ||
+      carbs !== base.carbs_g ||
+      fat !== base.fat_g;
     void saveMeal({ name, kcal, protein_g: protein, carbs_g: carbs, fat_g: fat, source, edited });
   }
 
@@ -168,8 +194,9 @@ export function useMealScan() {
   return {
     // view state
     phase, text, mode, portion, photo, photoError, draft, manual, notice, saving, canEstimate,
+    partial, serving, ingredients: estimate?.ingredients ?? [],
     // actions
-    setText, setMode, setPortion, choosePhoto, removePhoto, submitEstimate, openManual,
+    setText, setMode, setPortion, chooseServing, choosePhoto, removePhoto, submitEstimate, openManual,
     updateDraft, confirmEstimate,
     updateManual, confirmManual,
     tryAgain,

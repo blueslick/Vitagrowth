@@ -289,6 +289,41 @@ export default function MealScanPage() {
           </div>
           {m.notice && <p role="alert" className={error}>{m.notice}</p>}
 
+          {/* T39: partly eaten meal. Two choices; the picked one fills the numbers below. */}
+          {m.partial && (
+            <div role="radiogroup" aria-label="Which portion did you eat?" className="flex flex-col gap-2">
+              <span className={caps}>Looks like part of a meal · which did you eat?</span>
+              <div className="grid grid-cols-2 gap-3">
+                {(
+                  [
+                    { key: 'plate', label: "What's on the plate", hint: `about ${Math.round(m.partial.portion * 100)}% of the meal`, n: m.partial.plate },
+                    { key: 'full', label: 'Full meal', hint: 'before any was eaten', n: m.partial.full },
+                  ] as const
+                ).map((o) => (
+                  <button
+                    key={o.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={m.serving === o.key}
+                    onClick={() => m.chooseServing(o.key)}
+                    className={`flex flex-col gap-1 rounded-[20px] border-2 p-3 text-left ${
+                      m.serving === o.key ? 'border-[var(--good)] bg-[var(--card)]' : 'border-[var(--line)] bg-[var(--bg)]'
+                    }`}
+                  >
+                    <span className="text-sm font-bold">{o.label}</span>
+                    <span className="text-[11px] text-[var(--muted)]">{o.hint}</span>
+                    <span className="mt-1 text-[22px] font-extrabold leading-none tabular-nums">
+                      {o.n.kcal} <span className="text-xs font-semibold text-[var(--muted)]">kcal</span>
+                    </span>
+                    <span className="text-[11px] tabular-nums text-[var(--muted)]">
+                      P {o.n.protein_g} · C {o.n.carbs_g} · F {o.n.fat_g} g
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Calories: big number for this meal, ring for the day after it */}
           <div className={`${card} flex items-center gap-4`}>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -350,6 +385,30 @@ export default function MealScanPage() {
               );
             })}
           </div>
+
+          {/* T40: ingredient breakdown. Display only, collapsed by default, never saved. */}
+          {m.ingredients.length > 0 && (
+            <details className="rounded-[20px] border border-[var(--line)] bg-[var(--card)] px-4 py-3">
+              <summary className="flex cursor-pointer items-center justify-between text-sm font-bold">
+                What&apos;s in it
+                <span className="text-xs font-semibold text-[var(--muted)]">{m.ingredients.length} items</span>
+              </summary>
+              {m.partial && <p className="mt-2 text-[11px] text-[var(--muted)]">Based on what&apos;s on the plate.</p>}
+              <ul className="mt-3 flex flex-col gap-3">
+                {m.ingredients.map((i, idx) => (
+                  <li key={`${i.name}-${idx}`} className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{i.name}</span>
+                      <span className="block text-[11px] tabular-nums text-[var(--muted)]">
+                        {i.amount ? `${i.amount} · ` : ''}P {i.protein_g} · C {i.carbs_g} · F {i.fat_g} g
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-bold tabular-nums">{i.kcal} kcal</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
 
           <button
             type="button"

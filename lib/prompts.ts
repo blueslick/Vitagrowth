@@ -17,25 +17,83 @@ export const PORTIONS: readonly Portion[] = ['small', 'regular', 'large'];
 
 export const MEAL_SCAN_SYSTEM = `You estimate the nutrition of one meal from a photo or a short text description.
 Reply with JSON only, no other text, in exactly this shape:
-{"is_food": true, "name": "short dish name", "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0, "confidence": "low|medium|high"}
+{"is_food": true, "name": "short dish name", "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0, "confidence": "low|medium|high", "portion_visible": 1, "full_meal": null, "ingredients": [{"name": "rice", "amount": "1 cup", "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0}]}
 Rules:
 - Estimate the whole portion shown, as one typical serving unless the photo clearly shows more.
 - If the user gives a portion size, ingredients, amounts or cooking method, use them over what the photo suggests, and include hidden calories they mention (oil, sauces, drinks).
 - Round kcal to the nearest 10 and grams to the nearest whole number.
 - kcal must be within 10% of 4*protein_g + 4*carbs_g + 9*fat_g.
+- portion_visible is 0.1 to 1: the share of the full meal that is on the plate now. Use 1 for a whole meal. Use less when the photo or text shows a half or small portion, or says part was already eaten.
+- full_meal is null unless portion_visible is 0.85 or less. Then it is {"kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0} for the whole meal before any was eaten, and the top-level numbers stay for what is on the plate now.
+- ingredients lists up to 6 main items on the plate now, with rough amounts like "1 cup" or "2 slices", and their kcal add up to about the top-level kcal.
 - If the image or text is not food or drink, reply {"is_food": false}.
 - Never add advice or comments.`;
 
-export interface MealEstimate {
-  name: string;
+export interface MealNumbers {
   kcal: number;
   protein_g: number;
   carbs_g: number;
   fat_g: number;
+}
+
+// One line of the "What's in it" breakdown. Display only, never saved.
+export interface MealIngredient extends MealNumbers {
+  name: string;
+  amount?: string;
+}
+
+export interface MealEstimate extends MealNumbers {
+  name: string;
   confidence: 'low' | 'medium' | 'high';
+  // T39: share of the full meal that is on the plate (0.1 to 1). Left out when Claude gave none.
+  portion_visible?: number;
+  // T39: the whole meal before any was eaten. Only set when portion_visible <= PARTIAL_MAX.
+  full_meal?: MealNumbers;
+  // T40: up to MAX_INGREDIENTS items for what is on the plate.
+  ingredients?: MealIngredient[];
 }
 
 export type MealScanResult = MealEstimate | { error: 'not_food' };
+
+// At or below this share, the meal counts as partly eaten and the screen offers both numbers.
+export const PARTIAL_MAX = 0.85;
+const MAX_INGREDIENTS = 8;
+const MAX_MEAL_KCAL = 2500; // a meal at or above this fails the check
+const MAX_INGREDIENT_KCAL = 1500;
+const MAX_MACRO_G = 400;
+const MAX_INGREDIENT_G = 250;
+
+// Four finite numbers inside the limits, rounded to whole numbers, or null.
+function readNumbers(v: unknown, maxKcal: number, maxG: number): MealNumbers | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const o = v as Record<string, unknown>;
+  const vals = [o.kcal, o.protein_g, o.carbs_g, o.fat_g];
+  if (!vals.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) return null;
+  const [kcal, protein_g, carbs_g, fat_g] = (vals as number[]).map(Math.round);
+  if (kcal >= maxKcal || protein_g > maxG || carbs_g > maxG || fat_g > maxG) return null;
+  return { kcal, protein_g, carbs_g, fat_g };
+}
+
+// Bad items are dropped, long lists are cut to MAX_INGREDIENTS, no usable items gives undefined.
+function readIngredients(v: unknown): MealIngredient[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const items: MealIngredient[] = [];
+  for (const raw of v) {
+    if (items.length >= MAX_INGREDIENTS) break;
+    const nums = readNumbers(raw, MAX_INGREDIENT_KCAL, MAX_INGREDIENT_G);
+    const r = raw as Record<string, unknown> | null;
+    if (!nums || !r || typeof r.name !== 'string' || r.name.trim() === '') continue;
+    const amount = typeof r.amount === 'string' ? r.amount.trim().slice(0, 30) : '';
+    items.push({ name: r.name.trim().slice(0, 40), ...(amount ? { amount } : {}), ...nums });
+  }
+  return items.length > 0 ? items : undefined;
+}
+
+// Bounded to 0.1..1 and rounded to 2 places; anything that is not a positive number is ignored.
+function readPortion(v: unknown): number | undefined {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return undefined;
+  return Math.round(Math.min(1, Math.max(0.1, v)) * 100) / 100;
+}
 
 // Finds the meal JSON object in a reply. It tries the span from the first '{' to the
 // last '}' first, then every other '{' ... '}' pair, so a stray brace in text before
@@ -70,7 +128,7 @@ export function parseMealReply(reply: string): MealScanResult | null {
 
   const numbers = [d.kcal, d.protein_g, d.carbs_g, d.fat_g];
   if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) return null;
-  if ((d.kcal as number) >= 2500) return null;
+  if ((d.kcal as number) >= MAX_MEAL_KCAL) return null;
   if (typeof d.name !== 'string' || d.name.trim() === '') return null;
 
   const confidence =
@@ -78,7 +136,7 @@ export function parseMealReply(reply: string): MealScanResult | null {
       ? d.confidence
       : 'low';
 
-  return {
+  const estimate: MealEstimate = {
     name: d.name.trim(),
     kcal: Math.round(d.kcal as number),
     protein_g: Math.round(d.protein_g as number),
@@ -86,6 +144,34 @@ export function parseMealReply(reply: string): MealScanResult | null {
     fat_g: Math.round(d.fat_g as number),
     confidence,
   };
+
+  // New fields are optional: a reply without them (or with bad ones) still works.
+  const portion = readPortion(d.portion_visible);
+  if (portion !== undefined) {
+    estimate.portion_visible = portion;
+    if (portion <= PARTIAL_MAX && estimate.kcal > 0) {
+      // Claude's full-meal numbers must be clearly bigger than the plate. If they are
+      // missing or not, code scales the plate by 1 / portion instead.
+      let full = readNumbers(d.full_meal, MAX_MEAL_KCAL, MAX_MACRO_G);
+      if (full && full.kcal < estimate.kcal * 1.1) full = null;
+      if (!full) {
+        full = readNumbers(
+          {
+            kcal: estimate.kcal / portion,
+            protein_g: estimate.protein_g / portion,
+            carbs_g: estimate.carbs_g / portion,
+            fat_g: estimate.fat_g / portion,
+          },
+          MAX_MEAL_KCAL,
+          MAX_MACRO_G,
+        );
+      }
+      if (full) estimate.full_meal = full;
+    }
+  }
+  const ingredients = readIngredients(d.ingredients);
+  if (ingredients) estimate.ingredients = ingredients;
+  return estimate;
 }
 
 // ---- Coach -----------------------------------------------------------------------

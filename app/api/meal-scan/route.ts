@@ -1,7 +1,8 @@
 // POST /api/meal-scan (T06, Dan)
 // Body: { imageBase64?: string; text?: string; portion?: 'small' | 'regular' | 'large' }
 //       (portion is ignored unless it is one of those three values)
-// Reply: { name, kcal, protein_g, carbs_g, fat_g, confidence }
+// Reply: { name, kcal, protein_g, carbs_g, fat_g, confidence,
+//          portion_visible?, full_meal?, ingredients? }   (last three optional: T39, T40)
 //      | { error: 'not_food' }    -> screen says "that doesn't look like food"
 //      | { error: 'scan_failed' } -> screen shows the manual entry form
 // Claude only estimates; the user confirms or edits before anything is logged.
@@ -67,7 +68,8 @@ export async function POST(req: Request) {
       model: MEAL_MODEL,
       system: MEAL_SCAN_SYSTEM,
       content,
-      maxTokens: 2000,
+      // Raised from 2000 for the ingredient list and full-meal numbers (T39, T40).
+      maxTokens: 2500,
       timeoutMs,
       refusalFallback: true,
     });
