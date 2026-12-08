@@ -92,7 +92,8 @@ export function useMealScan() {
     }
   }
 
-  function openManual(message: string) {
+  // Opens the manual form. The input screen calls it with no message; a failed scan passes one.
+  function openManual(message: string | null = null) {
     setNotice(message);
     setManual(EMPTY_MANUAL);
     setPhase('manual');
@@ -167,7 +168,7 @@ export function useMealScan() {
     // view state
     phase, text, mode, portion, photo, photoError, draft, manual, notice, saving, canEstimate,
     // actions
-    setText, setMode, setPortion, choosePhoto, removePhoto, submitEstimate,
+    setText, setMode, setPortion, choosePhoto, removePhoto, submitEstimate, openManual,
     updateDraft, confirmEstimate,
     updateManual, confirmManual,
     tryAgain,

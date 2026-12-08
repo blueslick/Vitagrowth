@@ -184,6 +184,14 @@ export default function MealScanPage() {
           >
             {m.phase === 'loading' ? 'Estimating…' : 'Estimate calories'}
           </button>
+          <button
+            type="button"
+            className="self-center text-sm font-semibold text-[var(--muted)] underline underline-offset-4 disabled:opacity-40"
+            disabled={busy}
+            onClick={() => m.openManual()}
+          >
+            Enter manually
+          </button>
         </>
       )}
 
