@@ -5,6 +5,7 @@ import { theme } from '@/components';
 import { todayStr } from '@/lib/dates';
 import type { AppState, Plan } from '@/lib/types';
 import { MONTH_DAYS, monthCount, monthDays, monthStats, parseDate, planDayOf, type DayStatus, type PlanDay } from './month';
+import LevelPath from './LevelPath';
 
 const GOALS: Record<Plan['mode'], string> = {
   deficit: 'Steady weight loss',
@@ -89,6 +90,7 @@ export default function MonthPlan({ state }: { state: AppState }) {
   const months = monthCount(plan.days);
   const current = Math.min(months - 1, Math.max(0, Math.floor((dayNo - 1) / MONTH_DAYS)));
   const [picked, setPicked] = useState<number | null>(null);
+  const [view, setView] = useState<'calendar' | 'path'>('calendar');
   const month = Math.min(picked ?? current, months - 1);
 
   const days = monthDays(state, month, today);
@@ -141,7 +143,20 @@ export default function MonthPlan({ state }: { state: AppState }) {
             </div>
           )}
         </div>
-        <Calendar days={days} />
+        <div role="group" aria-label="Choose view" style={{ display: 'flex', gap: 6 }}>
+          {(['calendar', 'path'] as const).map((v) => (
+            <button key={v} type="button" onClick={() => setView(v)} aria-pressed={v === view}
+              style={{
+                flex: 1, height: 36, borderRadius: 10, fontSize: 13, fontWeight: 800, cursor: 'pointer',
+                background: v === view ? theme.text : 'transparent',
+                color: v === view ? 'var(--bg)' : theme.muted,
+                border: `2px solid ${v === view ? theme.text : theme.line}`,
+              }}>
+              {v === 'calendar' ? 'Calendar' : 'Path'}
+            </button>
+          ))}
+        </div>
+        {view === 'calendar' ? <Calendar days={days} /> : <LevelPath days={days} />}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
