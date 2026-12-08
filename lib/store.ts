@@ -2,10 +2,10 @@
 // Screens call useAppState() / addEntry() / resetDemo(). Components never touch this.
 'use client';
 import { useSyncExternalStore } from 'react';
-import type { AppState, LogEntry } from './types';
+import type { AppState, LogEntry, PlanChange } from './types';
 import { makeSeed } from './seed';
 import { shiftDate, todayStr } from './dates';
-import { getQuests, getReadiness, scoreDay } from './rules';
+import { adaptPlan, describeChange, getQuests, getReadiness, planOn, scoreDay } from './rules';
 import type { Quest, Readiness } from './types';
 
 const KEY = 'fitness-coach-v1';
@@ -72,7 +72,9 @@ export function getState(): StoredState | null { return read(); }
  */
 export function setState(patch: Partial<AppState>) {
   const cur = read();
-  write({ log: [], ...cur, ...patch } as StoredState);
+  // A new plan (onboarding) starts a new history: the old plan's adaptive changes no longer apply (T42).
+  const fresh = patch.plan && !('planChanges' in patch) ? { planChanges: undefined } : {};
+  write({ log: [], ...cur, ...patch, ...fresh } as StoredState);
 }
 
 /**
@@ -155,9 +157,43 @@ export function readinessOn(state: AppState, date: string): Readiness | null {
   return c && c.type === 'checkin' ? getReadiness(c.data) : null;
 }
 
-/** Today's quests: from today's check-in, or the medium set before the check-in. */
+/** Today's quests: from today's check-in, or the medium set before the check-in. Past days use the move target they had then. */
 export function questsOn(state: AppState, date: string): Quest[] {
-  return getQuests(readinessOn(state, date) ?? 'medium', state.plan);
+  return getQuests(readinessOn(state, date) ?? 'medium', planOn(state.plan, state.planChanges, date));
+}
+
+// ---- adaptive plan (T42) ----
+
+const MAX_CHANGES = 40;
+
+/**
+ * Runs adaptPlan for today and saves the result. Safe to call on every Home load: it writes only when a
+ * plan week was newly reviewed, and a second call for the same week finds nothing to do.
+ * Returns the changes made (empty when none).
+ */
+export function applyAdaptation(): PlanChange[] {
+  const cur = read();
+  if (!cur) return [];
+  const res = adaptPlan(cur.profile, cur.plan, cur.log, todayStr(), cur.planChanges);
+  if (res.plan === cur.plan) return [];
+  const planChanges = [...(cur.planChanges ?? []), ...res.changes].slice(-MAX_CHANGES);
+  write({ ...cur, plan: res.plan, planChanges });
+  return res.changes;
+}
+
+/** The most recent adaptive changes (all made on the latest change day), or [] if none or older than `withinDays`. */
+export function latestChanges(state: AppState, today: string, withinDays = 7): PlanChange[] {
+  const all = state.planChanges ?? [];
+  if (all.length === 0) return [];
+  const date = all[all.length - 1].date;
+  if (date < shiftDate(today, -(withinDays - 1))) return [];
+  return all.filter((c) => c.date === date);
+}
+
+/** Plain-text line for the coach about this week's plan change, or undefined. The coach may mention it, never set numbers. */
+export function planChangeText(state: AppState, today: string): string | undefined {
+  const c = latestChanges(state, today);
+  return c.length ? c.map(describeChange).join(' ') : undefined;
 }
 
 /** The End day record for a date, if it has been ended. */

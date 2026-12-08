@@ -17,6 +17,17 @@ export interface Plan {
   mode: 'deficit' | 'maintain' | 'habits';
   calorieTarget: number; sleepTargetHours: number;
   startDate: string; days: number;   // dates are 'YYYY-MM-DD'
+  // T42 adaptive plan. Both optional, so plans saved before T42 load unchanged.
+  moveBaseMinutes?: number;          // minutes for the move quest on a medium day (default 20)
+  adaptedWeeks?: number;             // plan weeks already reviewed by adaptPlan (default 0)
+}
+
+/** One adjustment made by adaptPlan. `date` is the day it took effect. Numbers are decided by code. */
+export interface PlanChange {
+  date: string;
+  field: 'moveBaseMinutes' | 'calorieTarget';
+  from: number; to: number;
+  reason: string;                    // plain sentence shown to the user, e.g. "You hit your move quest on 6 of 7 days."
 }
 
 export interface Checkin { mood: 1 | 2 | 3 | 4 | 5; energy: Energy; sleepHours: number; }
@@ -50,4 +61,5 @@ export interface AppState {
   profile: Profile;
   plan: Plan;
   log: LogEntry[];
+  planChanges?: PlanChange[];        // T42: history of adaptive changes, oldest first
 }

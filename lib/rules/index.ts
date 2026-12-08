@@ -4,3 +4,4 @@ export { expectedKgLost } from './projection.ts';
 export { getReadiness } from './readiness.ts';
 export { getQuests } from './quests.ts';
 export { scoreDay } from './score.ts';
+export { adaptPlan, planOn, describeChange, changeMeta } from './adapt.ts';
