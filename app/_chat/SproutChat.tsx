@@ -23,7 +23,29 @@ export default function SproutChat() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  // The "chat to your coach" pop-out shows until the chat is opened or dismissed (once per visit).
+  const [hintGone, setHintGone] = useState(() => {
+    try {
+      return typeof window !== 'undefined' && window.sessionStorage.getItem('sprout-hint') === 'gone';
+    } catch {
+      return false;
+    }
+  });
   const listRef = useRef<HTMLDivElement>(null);
+
+  function hideHint() {
+    setHintGone(true);
+    try {
+      window.sessionStorage.setItem('sprout-hint', 'gone');
+    } catch {
+      /* private mode: hint just reappears next visit */
+    }
+  }
+
+  function openChat() {
+    hideHint();
+    setOpen(true);
+  }
 
   const today = todayStr();
   const readiness = state ? readinessOn(state, today) : null;
@@ -72,19 +94,45 @@ export default function SproutChat() {
   return (
     <>
       {!open && (
-        <button
-          type="button"
-          aria-label="Chat with Sprout"
-          onClick={() => setOpen(true)}
-          className="fixed z-40 grid h-16 w-16 place-items-center rounded-full border border-[var(--line)] bg-[var(--card)] transition-transform active:scale-95"
-          style={{
-            right: 'max(16px, calc((100vw - 430px) / 2 + 16px))',
-            bottom: 'calc(84px + env(safe-area-inset-bottom))',
-            boxShadow: 'var(--shadow)',
-          }}
+        // Lines up with the page column: 430px on phones, 560px from the md breakpoint.
+        <div
+          className="fixed z-40 flex items-end gap-2 right-[max(16px,calc((100vw-430px)/2+16px))] md:right-[max(16px,calc((100vw-560px)/2+16px))] lg:right-[max(24px,calc((100vw-920px)/2))]"
+          style={{ bottom: 'calc(84px + env(safe-area-inset-bottom))' }}
         >
-          <Sprout readiness={readiness ?? 'medium'} size={46} />
-        </button>
+          {state && !hintGone && (
+            <div
+              className="relative mb-3 flex max-w-[210px] items-start gap-2 rounded-[18px] rounded-br-[6px] border border-[var(--line)] bg-[var(--card)] py-2.5 pl-3.5 pr-2"
+              style={{ boxShadow: 'var(--shadow)' }}
+            >
+              <button type="button" onClick={openChat} className="text-left">
+                <span className="block text-sm font-extrabold leading-tight text-[var(--text)]">
+                  Chat to your personal AI coach
+                </span>
+                <span className="mt-0.5 block text-xs text-[var(--muted)]">Ask Sprout anything about today</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Hide tip"
+                onClick={hideHint}
+                className="-mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-base text-[var(--muted)]"
+              >
+                ×
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            aria-label="Chat with Sprout, your AI coach"
+            onClick={openChat}
+            className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--card)] transition-transform active:scale-95"
+            style={{ boxShadow: 'var(--shadow)' }}
+          >
+            <Sprout readiness={readiness ?? 'medium'} size={46} />
+            <span className="absolute -right-0.5 -top-0.5 rounded-full bg-[var(--good)] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[var(--on-good)]">
+              AI
+            </span>
+          </button>
+        </div>
       )}
 
       {open && (
@@ -93,7 +141,7 @@ export default function SproutChat() {
             role="dialog"
             aria-label="Chat with Sprout"
             onClick={(e) => e.stopPropagation()}
-            className="flex h-[78vh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] bg-[var(--bg)]"
+            className="flex h-[78vh] w-full max-w-[430px] md:max-w-[560px] flex-col overflow-hidden rounded-t-[28px] bg-[var(--bg)]"
             style={{ boxShadow: 'var(--shadow)', paddingBottom: 'env(safe-area-inset-bottom)' }}
           >
             <header className="flex items-center gap-3 border-b border-[var(--line)] bg-[var(--card)] px-4 py-3">
@@ -102,7 +150,7 @@ export default function SproutChat() {
               </span>
               <div className="flex-1">
                 <h2 className="text-base font-extrabold leading-tight">Sprout</h2>
-                <p className="text-xs text-[var(--muted)]">{busy ? 'typing…' : 'Your coach'}</p>
+                <p className="text-xs text-[var(--muted)]">{busy ? 'typing…' : 'Your personal AI coach'}</p>
               </div>
               <button
                 type="button"
