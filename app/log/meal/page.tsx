@@ -81,8 +81,10 @@ export default function MealScanPage() {
 
           {/* Camera tile: the whole tile is the file picker. On phones it offers camera or library. */}
           <label
-            className={`relative block aspect-[4/3] w-full overflow-hidden rounded-[28px] border-2 ${
-              m.photo ? 'border-transparent' : 'border-dashed border-[var(--line)]'
+            className={`relative block w-full overflow-hidden rounded-[28px] border-2 ${
+              m.photo
+                ? 'flex min-h-48 items-center justify-center border-transparent'
+                : 'aspect-[4/3] border-dashed border-[var(--line)]'
             } bg-[var(--card)] ${busy ? 'pointer-events-none' : 'cursor-pointer'}`}
           >
             <input
@@ -94,7 +96,7 @@ export default function MealScanPage() {
             />
             {m.photo ? (
               // eslint-disable-next-line @next/next/no-img-element -- data URL preview
-              <img src={m.photo.previewUrl} alt="Meal preview" className="h-full w-full object-cover" />
+              <img src={m.photo.previewUrl} alt="Meal preview" className="max-h-[min(60vh,28rem)] w-full object-contain" />
             ) : (
               <span className="flex h-full flex-col items-center justify-center gap-3 text-[var(--muted)]">
                 <span className="grid h-16 w-16 place-items-center rounded-full bg-[var(--btn)] text-[var(--on-btn)]">
@@ -214,9 +216,9 @@ export default function MealScanPage() {
       {m.phase === 'estimate' && (
         <section aria-label="Estimate" className="flex flex-col gap-4">
           {m.photo ? (
-            <div className="relative -mx-4 aspect-[4/3] overflow-hidden rounded-b-[32px]">
+            <div className="relative -mx-4 flex min-h-48 items-center justify-center overflow-hidden rounded-b-[32px] bg-[var(--card)]">
               {/* eslint-disable-next-line @next/next/no-img-element -- data URL preview */}
-              <img src={m.photo.previewUrl} alt="Your meal" className="h-full w-full object-cover" />
+              <img src={m.photo.previewUrl} alt="Your meal" className="max-h-[min(55vh,26rem)] w-full object-contain" />
               <button
                 type="button"
                 onClick={m.tryAgain}
