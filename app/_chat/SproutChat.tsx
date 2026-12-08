@@ -1,0 +1,199 @@
+'use client';
+
+// T31 (Dan): floating Sprout button on every screen that opens a chat with the coach.
+// Talks to POST /api/chat. Reads today's readiness, quests and calories from the store
+// so Sprout can quote the app's own numbers; Claude never sets them.
+import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import Sprout from '@/components/Sprout';
+import { entriesOn, questsOn, readinessOn, useAppState } from '@/lib/store';
+import { todayStr } from '@/lib/dates';
+
+interface Msg {
+  role: 'user' | 'sprout';
+  text: string;
+}
+
+const STARTERS = ["I'm too tired to work out", 'What should I eat for dinner?', 'How am I doing today?'];
+
+export default function SproutChat() {
+  const path = usePathname();
+  const state = useAppState();
+  const [open, setOpen] = useState(false);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const today = todayStr();
+  const readiness = state ? readinessOn(state, today) : null;
+  const firstName = state?.profile.name.trim().split(/\s+/)[0] ?? '';
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
+  }, [msgs, busy, open]);
+
+  // Onboarding has its own flow; keep the screen clear there.
+  if (path.startsWith('/onboarding')) return null;
+
+  async function send(text: string) {
+    const t = text.trim();
+    if (!t || busy) return;
+    const next = [...msgs, { role: 'user' as const, text: t }];
+    setMsgs(next);
+    setDraft('');
+    setBusy(true);
+    try {
+      const context = state
+        ? {
+            firstName,
+            goal: state.profile.goal,
+            obstacle: state.profile.obstacle,
+            readiness,
+            quests: questsOn(state, today).map((q) => q.title),
+            kcalToday: entriesOn(state, today).reduce((s, e) => (e.type === 'meal' ? s + e.data.kcal : s), 0),
+            calorieTarget: state.plan.calorieTarget,
+          }
+        : {};
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ messages: next, context }),
+      });
+      const data = (await res.json()) as { message?: string };
+      setMsgs((m) => [...m, { role: 'sprout', text: data.message ?? 'Sorry, I lost my train of thought. Try again?' }]);
+    } catch {
+      setMsgs((m) => [...m, { role: 'sprout', text: "I can't reach the internet right now. Your quests on Home still work offline." }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          aria-label="Chat with Sprout"
+          onClick={() => setOpen(true)}
+          className="fixed z-40 grid h-16 w-16 place-items-center rounded-full border border-[var(--line)] bg-[var(--card)] transition-transform active:scale-95"
+          style={{
+            right: 'max(16px, calc((100vw - 430px) / 2 + 16px))',
+            bottom: 'calc(84px + env(safe-area-inset-bottom))',
+            boxShadow: 'var(--shadow)',
+          }}
+        >
+          <Sprout readiness={readiness ?? 'medium'} size={46} />
+        </button>
+      )}
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30" onClick={() => setOpen(false)}>
+          <section
+            role="dialog"
+            aria-label="Chat with Sprout"
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-[78vh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] bg-[var(--bg)]"
+            style={{ boxShadow: 'var(--shadow)', paddingBottom: 'env(safe-area-inset-bottom)' }}
+          >
+            <header className="flex items-center gap-3 border-b border-[var(--line)] bg-[var(--card)] px-4 py-3">
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--bg)]">
+                <Sprout readiness={readiness ?? 'medium'} size={34} />
+              </span>
+              <div className="flex-1">
+                <h2 className="text-base font-extrabold leading-tight">Sprout</h2>
+                <p className="text-xs text-[var(--muted)]">{busy ? 'typing…' : 'Your coach'}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close chat"
+                onClick={() => setOpen(false)}
+                className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] text-lg text-[var(--muted)]"
+              >
+                ×
+              </button>
+            </header>
+
+            <div ref={listRef} className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-4">
+              <Bubble role="sprout">
+                {`Hi${firstName ? ` ${firstName}` : ''}! I'm Sprout. Ask me anything about today: food, moving, sleep, or how you're feeling.`}
+              </Bubble>
+              {msgs.map((m, i) => (
+                <Bubble key={i} role={m.role}>
+                  {m.text}
+                </Bubble>
+              ))}
+              {busy && (
+                <div className="flex gap-1 self-start rounded-[18px] rounded-bl-[6px] bg-[var(--card)] px-4 py-3" aria-label="Sprout is typing">
+                  {[0, 1, 2].map((d) => (
+                    <span
+                      key={d}
+                      className="h-2 w-2 animate-bounce rounded-full bg-[var(--muted)]"
+                      style={{ animationDelay: `${d * 150}ms` }}
+                    />
+                  ))}
+                </div>
+              )}
+              {msgs.length === 0 && !busy && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {STARTERS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => send(s)}
+                      className="rounded-full border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-sm font-semibold text-[var(--good)]"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <form
+              className="flex items-center gap-2 border-t border-[var(--line)] bg-[var(--card)] p-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(draft);
+              }}
+            >
+              <input
+                aria-label="Message Sprout"
+                value={draft}
+                maxLength={500}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Message Sprout…"
+                className="min-w-0 flex-1 rounded-full border border-[var(--line)] bg-[var(--bg)] px-4 py-3 text-base text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus-visible:border-[var(--good)]"
+              />
+              <button
+                type="submit"
+                aria-label="Send"
+                disabled={busy || draft.trim() === ''}
+                className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--btn)] text-[var(--on-btn)] disabled:opacity-40"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </button>
+            </form>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Bubble({ role, children }: { role: Msg['role']; children: React.ReactNode }) {
+  const mine = role === 'user';
+  return (
+    <p
+      className={`max-w-[82%] whitespace-pre-wrap px-4 py-2.5 text-[15px] leading-snug ${
+        mine
+          ? 'self-end rounded-[18px] rounded-br-[6px] bg-[var(--btn)] text-[var(--on-btn)]'
+          : 'self-start rounded-[18px] rounded-bl-[6px] bg-[var(--card)] text-[var(--text)]'
+      }`}
+    >
+      {children}
+    </p>
+  );
+}
