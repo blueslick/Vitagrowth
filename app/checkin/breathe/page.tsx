@@ -5,16 +5,26 @@ import Link from 'next/link';
 import { useState } from 'react';
 import BreathingTimer from '@/components/BreathingTimer';
 import { theme } from '@/components';
-import { addEntry } from '@/lib/store';
+import { newEntryId, saveLogEntry, useRequireProfile } from '@/app/log/_logic/store';
+import { todayStr } from '@/lib/dates';
 
 const SECONDS = 120;
 
 export default function BreathePage() {
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // After a reset there is no profile to save into, so send the user to onboarding.
+  useRequireProfile();
 
   function onComplete() {
-    addEntry({ type: 'breathing', data: { seconds: SECONDS } });
-    setSaved(true);
+    try {
+      saveLogEntry({ id: newEntryId(), date: todayStr(), type: 'breathing', data: { seconds: SECONDS } });
+      setError(null);
+      setSaved(true);
+    } catch {
+      setSaved(false);
+      setError("Couldn't save this breathing session. Nothing was saved.");
+    }
   }
 
   return (
@@ -28,6 +38,7 @@ export default function BreathePage() {
       <BreathingTimer seconds={SECONDS} onComplete={onComplete} />
 
       {saved && <p style={{ margin: 0, color: theme.good, fontWeight: 600 }}>Saved. Nice work.</p>}
+      {error && <p role="alert" style={{ margin: 0, color: theme.low, fontWeight: 600 }}>{error}</p>}
       <Link href="/" className={saved ? 'btn-primary' : undefined} style={saved ? undefined : { fontSize: 13, color: theme.muted, textDecoration: 'underline' }}>
         Back to Home
       </Link>
