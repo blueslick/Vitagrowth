@@ -7,12 +7,15 @@
 // Claude only estimates each item. Totals, shares and shared-dish portions are worked out by code on the screen.
 import { callClaude, parseImage, type ContentBlock } from '../_lib/claude';
 import {
-  CLAUDE_TIMEOUT_MS,
+  MEAL_SCAN_TIMEOUT_MS,
   MEAL_DISHES_SYSTEM,
   MEAL_MODEL,
   parseDishesReply,
 } from '@/lib/prompts';
 
+
+// Several photos in one Claude call take longer than 8 s; the scan budget is 25 s.
+export const maxDuration = 30;
 const MAX_IMAGES = 4;
 // Vercel rejects request bodies over 4.5 MB, so all photos together stay under this.
 const MAX_TOTAL_IMAGE_CHARS = 4_000_000;
@@ -63,7 +66,7 @@ export async function POST(req: Request) {
 
   // Up to two tries inside one time budget, as in meal-scan: a try that errors or returns a reply
   // that fails the checks is retried if there is time left; a timeout is not retried.
-  const deadline = Date.now() + CLAUDE_TIMEOUT_MS;
+  const deadline = Date.now() + MEAL_SCAN_TIMEOUT_MS;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const timeoutMs = deadline - Date.now();
     if (attempt === 2 && timeoutMs < MIN_RETRY_MS) break;
