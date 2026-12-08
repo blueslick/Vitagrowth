@@ -13,14 +13,39 @@ import {
   type ReadinessLevel,
 } from '@/lib/prompts';
 import type { LogEntry, Profile, Quest } from '@/lib/types';
-import { shiftDate, todayStr } from '@/lib/dates';
+import { shiftDate } from '@/lib/dates';
 
 interface CoachBody {
   mode?: unknown;
+  date?: unknown;
   profile?: Partial<Profile>;
   readiness?: unknown;
   quests?: Quest[];
   recentLog?: LogEntry[];
+}
+
+// The app's log dates are 'YYYY-MM-DD' in Singapore time. Vercel's clock is UTC, so
+// "today" is worked out in Asia/Singapore here rather than with todayStr().
+const SINGAPORE_DATE = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Singapore',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function singaporeToday(now: Date = new Date()): string {
+  const parts = Object.fromEntries(
+    SINGAPORE_DATE.formatToParts(now).map((p): [string, string] => [p.type, p.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+// True only for a real calendar date written as YYYY-MM-DD (rejects e.g. 2026-02-30).
+function isDateStr(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 
 interface DaySummary {
@@ -82,6 +107,10 @@ export async function POST(req: Request) {
   const quests = Array.isArray(body.quests) ? body.quests : [];
   const log = Array.isArray(body.recentLog) ? body.recentLog : [];
 
+  // Prefer the client's own date when it sends a valid one; otherwise use Singapore's today.
+  const requestedDate = body.date;
+  const today = isDateStr(requestedDate) ? requestedDate : singaporeToday();
+
   const input = {
     mode,
     firstName: firstName || 'there',
@@ -89,7 +118,7 @@ export async function POST(req: Request) {
     obstacle: profile.obstacle ?? 'motivation',
     readiness,
     quests: quests.map((q) => q?.title).filter((t) => typeof t === 'string'),
-    recent: summarise(log, todayStr()),
+    recent: summarise(log, today),
   };
 
   const reply = await callClaude({
