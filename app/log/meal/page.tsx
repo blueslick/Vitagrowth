@@ -4,6 +4,7 @@
 // Layout: camera-first capture, then a nutrition card with one big calorie number,
 // a daily ring and three macro tiles. Colours come from the theme tokens in app/globals.css.
 import Link from 'next/link';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useMealScan, type EstimateField } from '../_logic/meal-scan';
 import { PORTIONS } from '@/lib/prompts';
 import { entriesOn, useAppState } from '@/lib/store';
@@ -24,6 +25,51 @@ const field =
 const bigNumber =
   'w-full min-w-0 bg-transparent font-extrabold tabular-nums text-[var(--text)] outline-none focus-visible:underline decoration-[var(--good)] underline-offset-4';
 const error = 'rounded-[16px] bg-[var(--bg)] px-4 py-3 text-sm font-semibold text-[var(--low)]';
+
+// A name field that wraps onto more lines instead of scrolling sideways (a plain <input> cannot wrap).
+// It grows with its text and stays a single logical line: Enter submits the form, or does nothing.
+function WrapField({
+  value,
+  onChange,
+  className,
+  ariaLabel,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  className: string;
+  ariaLabel?: string;
+  placeholder?: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const fit = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, []);
+  useLayoutEffect(fit, [fit, value]);
+  useEffect(() => {
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [fit]);
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      aria-label={ariaLabel}
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\s*\n+\s*/g, ' '))}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        e.currentTarget.form?.requestSubmit();
+      }}
+      className={`block min-w-0 resize-none overflow-hidden break-words [overflow-wrap:anywhere] ${className}`}
+    />
+  );
+}
 
 function CameraIcon() {
   return (
@@ -234,11 +280,11 @@ export default function MealScanPage() {
 
           <div className="flex flex-col gap-1">
             <span className={caps}>Estimate · tap any number to edit</span>
-            <input
-              aria-label="Meal name"
-              className="w-full bg-transparent text-[24px] font-extrabold tracking-tight text-[var(--text)] outline-none focus-visible:underline decoration-[var(--good)] underline-offset-4"
+            <WrapField
+              ariaLabel="Meal name"
+              className="w-full bg-transparent text-[24px] font-extrabold leading-tight tracking-tight text-[var(--text)] outline-none focus-visible:underline decoration-[var(--good)] underline-offset-4"
               value={m.draft.name}
-              onChange={(e) => m.updateDraft('name', e.target.value)}
+              onChange={(v) => m.updateDraft('name', v)}
             />
           </div>
           {m.notice && <p role="alert" className={error}>{m.notice}</p>}
@@ -258,7 +304,7 @@ export default function MealScanPage() {
                 onChange={(e) => m.updateDraft('kcal', e.target.value)}
               />
               {appState && (
-                <span className="text-xs text-[var(--muted)]">
+                <span className="text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
                   {left >= 0 ? (
                     <>
                       <b className="text-[var(--text)]">{left.toLocaleString()}</b> left today after this
@@ -332,11 +378,11 @@ export default function MealScanPage() {
             {m.notice && <p role="alert" className={error}>{m.notice}</p>}
             <label className="flex flex-col gap-2">
               <span className={caps}>Name</span>
-              <input
+              <WrapField
                 className={field}
                 value={m.manual.name}
                 placeholder="e.g. chicken rice"
-                onChange={(e) => m.updateManual('name', e.target.value)}
+                onChange={(v) => m.updateManual('name', v)}
               />
             </label>
             <label className="flex flex-col gap-2">
