@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { calcPlan, expectedKgLost, getQuests } from '@/lib/rules';
-import { loadDemo, setState, useAppState, useStoreReady } from '@/lib/store';
+import { getState, loadDemo, setState, useAppState, useStoreReady } from '@/lib/store';
+import { shiftDate, todayStr } from '@/lib/dates';
 import type { Activity, Goal, Obstacle, Plan, Profile, Sex } from '@/lib/types';
 import { ChoiceGroup, PlanSummary, StepProgress, theme, type ChoiceOption } from '@/components';
 import Brand from '@/components/Brand';
@@ -110,7 +111,13 @@ function Wizard({ initial, demo }: { initial: Profile | null; demo: boolean }) {
     if (bad) { setStep(bad.step); setError(bad.message); return; }
     const profile = toProfile(draft);
     if (!profile) return;
-    const next = calcPlan(profile);
+    // calcPlan starts a plan today. Someone changing their answers mid-plan keeps their log, so they keep
+    // their start date too: otherwise Home says Day 1 beside a week of ticked days (T48).
+    // A new user (no saved plan) or a plan that has already run out starts today.
+    const fresh = calcPlan(profile);
+    const prevStart = getState()?.plan?.startDate;
+    const midPlan = !!prevStart && prevStart <= todayStr() && shiftDate(prevStart, fresh.days - 1) >= todayStr();
+    const next = midPlan ? { ...fresh, startDate: prevStart } : fresh;
     setState({ profile, plan: next }); // keeps the existing log
     setPlan(next);
     setKgLost(expectedKgLost(profile, next));
