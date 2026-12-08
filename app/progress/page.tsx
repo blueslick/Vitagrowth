@@ -203,6 +203,24 @@ export default function ProgressPage() {
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Last seven days</h2>
             <Week state={state} />
           </div>
+          <Link href="/connect" className="lg:col-span-2" style={{
+            display: 'flex', alignItems: 'center', gap: 12, padding: 16, borderRadius: theme.radius,
+            background: theme.card, border: `1px solid ${theme.line}`, color: theme.text,
+          }}>
+            <span aria-hidden="true" style={{
+              width: 40, height: 40, borderRadius: 12, flexShrink: 0, display: 'grid', placeItems: 'center',
+              background: `color-mix(in srgb, ${theme.info} 16%, transparent)`, color: theme.info,
+            }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+              </svg>
+            </span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 16, fontWeight: 800 }}>Connect Apple Health or Strava</span>
+              <span style={{ display: 'block', fontSize: 13, color: theme.muted }}>Import workouts, steps and sleep automatically</span>
+            </span>
+            <span aria-hidden="true" style={{ fontSize: 20, color: theme.muted }}>&rsaquo;</span>
+          </Link>
         </>
       )}
     </main>
