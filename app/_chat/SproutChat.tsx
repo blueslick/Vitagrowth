@@ -16,34 +16,51 @@ interface Msg {
 
 const STARTERS = ["I'm too tired to work out", 'What should I eat for dinner?', 'How am I doing today?'];
 
+// The tip shows at most once per browser session and hides itself after TIP_MS (× closes it sooner).
+const TIP_KEY = 'sprout-tip-shown';
+const TIP_MS = 4000;
+// Room the chat adds at the end of the page, so the last content can scroll above the floating button.
+// The button's top edge sits 148px above the screen bottom (plus safe area); the page already has pb-24.
+const PAGE_SPACE = 'calc(72px + env(safe-area-inset-bottom))';
+
 export default function SproutChat() {
   const path = usePathname();
   const state = useAppState();
+  const hasState = state !== null;
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  // The "chat to your coach" pop-out shows until the chat is opened or dismissed (once per visit).
-  const [hintGone, setHintGone] = useState(() => {
+  // The tip starts on unless this browser session has already shown it.
+  const [tipOn, setTipOn] = useState(() => {
+    if (typeof window === 'undefined') return false;
     try {
-      return typeof window !== 'undefined' && window.sessionStorage.getItem('sprout-hint') === 'gone';
+      return !window.sessionStorage.getItem(TIP_KEY);
     } catch {
-      return false;
+      return true; // storage blocked (private mode): the tip shows once per page load
     }
   });
   const listRef = useRef<HTMLDivElement>(null);
 
-  function hideHint() {
-    setHintGone(true);
+  // Record that the tip has been shown once the store has loaded and it is on screen.
+  useEffect(() => {
+    if (!hasState) return;
     try {
-      window.sessionStorage.setItem('sprout-hint', 'gone');
+      window.sessionStorage.setItem(TIP_KEY, '1');
     } catch {
-      /* private mode: hint just reappears next visit */
+      /* storage blocked: nothing to record */
     }
-  }
+  }, [hasState]);
+
+  // Auto-hide the tip after a few seconds (the × button closes it sooner).
+  useEffect(() => {
+    if (!tipOn || !hasState) return;
+    const timer = window.setTimeout(() => setTipOn(false), TIP_MS);
+    return () => window.clearTimeout(timer);
+  }, [tipOn, hasState]);
 
   function openChat() {
-    hideHint();
+    setTipOn(false);
     setOpen(true);
   }
 
@@ -99,7 +116,7 @@ export default function SproutChat() {
           className="fixed z-40 flex items-end gap-2 right-[max(16px,calc((100vw-430px)/2+16px))] md:right-[max(16px,calc((100vw-560px)/2+16px))] lg:right-[max(24px,calc((100vw-920px)/2))]"
           style={{ bottom: 'calc(84px + env(safe-area-inset-bottom))' }}
         >
-          {state && !hintGone && (
+          {state && tipOn && (
             <div
               className="relative mb-3 flex max-w-[210px] items-start gap-2 rounded-[18px] rounded-br-[6px] border border-[var(--line)] bg-[var(--card)] py-2.5 pl-3.5 pr-2"
               style={{ boxShadow: 'var(--shadow)' }}
@@ -113,7 +130,7 @@ export default function SproutChat() {
               <button
                 type="button"
                 aria-label="Hide tip"
-                onClick={hideHint}
+                onClick={() => setTipOn(false)}
                 className="-mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-base text-[var(--muted)]"
               >
                 ×
@@ -134,6 +151,9 @@ export default function SproutChat() {
           </button>
         </div>
       )}
+
+      {/* In-flow space after the page content (this sits after it in the body). */}
+      <div aria-hidden="true" data-sprout-space style={{ height: PAGE_SPACE }} />
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30" onClick={() => setOpen(false)}>
