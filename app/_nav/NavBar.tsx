@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { theme } from '@/components';
+import ThemeToggle from './ThemeToggle';
 
 const NAV = [
   { href: '/', label: 'Home', icon: 'M3 11 12 4l9 7v9h-6v-6H9v6H3z' },
@@ -26,7 +27,7 @@ export default function NavBar() {
           return (
             <Link key={n.href} href={n.href} aria-current={on ? 'page' : undefined} style={{
               flex: 1, display: 'grid', justifyItems: 'center', gap: 2, padding: '10px 0',
-              fontSize: 11, fontWeight: 600, color: on ? theme.good : theme.muted,
+              fontSize: 11, fontWeight: 800, color: on ? theme.good : theme.muted,
             }}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d={n.icon} />
@@ -35,6 +36,7 @@ export default function NavBar() {
             </Link>
           );
         })}
+        <ThemeToggle />
       </div>
     </nav>
   );

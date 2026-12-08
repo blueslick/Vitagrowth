@@ -1,29 +1,28 @@
 # Design (T05, Shaurya)
 
-Based on the team "UI ideas" cheat sheet (team doc, UI ideas tab). Dark by default, light supported.
-Look: near-black background, one big hero number, green / yellow / red readiness bands, small grey caps labels.
+Light by default, with a forest-green dark mode (toggle in the nav bar). Friendly health-app look:
+warm cream background with soft sage and clay shapes, floating white cards, icon circles, pill buttons.
 
 ## Colours
 
-| Token | Dark (default) | Light (`.light`) | Use |
-|---|---|---|---|
-| `--bg` | `#0B0D10` | `#F4F6F8` | Page |
-| `--card` | `#15191E` | `#FFFFFF` | Cards, chips |
-| `--line` | `#232A31` | `#E3E8ED` | Borders, empty ring track |
-| `--text` | `#F2F5F7` | `#12161A` | Text |
-| `--muted` | `#8A96A3` | `#5D6975` | Labels |
-| `--good` | `#2EE59D` | `#0FA968` | High readiness, done, progress, Move |
-| `--mid` | `#FFD23F` | `#D99A00` | Medium readiness |
-| `--low` | `#FF5470` | `#E0344F` | Low readiness |
-| `--info` | `#4CC9F0` | `#0B8FC0` | Sleep, Mind |
-| `--hot` | `#FF6B2C` | `#E85A1C` | Streak, Eat |
+The values live in `app/globals.css`; `components/theme.ts` has hex copies for slides.
 
-Streak orange is shifted from the cheat sheet's Strava orange so the app has no other app's look.
-Readiness bands: low = red, medium = yellow, high = green.
+| Token | Light (default) | Dark (`.dark`) | Use |
+|---|---|---|---|
+| `--bg` | `#FAF7F2` | `#19251F` | Page |
+| `--card` | `#FFFFFF` | `#24332B` | Cards, chips |
+| `--line` | `#E9E5DB` | `#3A4C42` | Borders, empty ring track |
+| `--text` | `#1F2B22` | `#F3F1EA` | Text |
+| `--muted` | `#5C685E` | `#ADBDB1` | Labels |
+| `--good` | `#4C7043` | `#9CCB8B` | High readiness, done, progress, Move |
+| `--mid` | `#9C6D0F` | `#F0C468` | Medium readiness |
+| `--low` | `#BC4254` | `#F2909C` | Low readiness |
+| `--info` | `#3A6F92` | `#8CC4E4` | Sleep, Mind |
+| `--hot` | `#AD5A3E` | `#EBA085` | Streak, Eat |
 
 ## Font
 
-Inter. Weight 800 for hero numbers (readiness, kcal), 600 for labels, small grey caps for section labels (`.caps`).
+Nunito. Weight 900/800 for hero numbers and buttons, 600 for body labels, small caps for section labels (`.caps`).
 
 ## Character: Sprout
 
@@ -52,11 +51,11 @@ Components take props and render. No store or API calls.
 
 ## Setup
 
-The tokens live in `app/globals.css` (Shaurya's file). Dark is the default; add `className="light"` to `<html>` for light mode.
+The tokens live in `app/globals.css` (Shaurya's file). Light is the default; `.dark` on `<html>` switches to dark.
 Old placeholder names (`--tx`, `--mu`, `--g`, `--y`, `--r`, `--b`) still work as aliases.
 
 ## Rules
 
 - One main button per screen (`.btn-primary`).
 - Big number first, details in small chips under it.
-- No shadows or gradients. Rounded 14px cards, pill buttons.
+- Rounded 20px cards with a soft shadow, pill buttons. Decoration is limited to the two background shapes.

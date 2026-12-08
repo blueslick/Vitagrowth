@@ -1,4 +1,4 @@
-// Design tokens (T05, Shaurya). Team "UI ideas" palette: dark by default, light supported.
+// Design tokens (T05, Shaurya). Light by default, dark supported.
 // Values are CSS variables defined in app/globals.css, so the light/dark switch recolours everything.
 export const theme = {
   bg: 'var(--bg)',
@@ -14,7 +14,7 @@ export const theme = {
   onGood: 'var(--on-good)',
   btn: 'var(--btn)',
   onBtn: 'var(--on-btn)',
-  radius: 14,
+  radius: 20,
   font: "var(--font)",
 } as const;
 
@@ -34,6 +34,6 @@ export const readinessLabel: Record<Readiness, string> = {
 
 // Raw hex values, for anything that can't use CSS variables (slides, charts).
 export const palette = {
-  dark: { bg: '#0B0D10', card: '#15191E', line: '#232A31', text: '#F2F5F7', muted: '#8A96A3', good: '#2EE59D', mid: '#FFD23F', low: '#FF5470', info: '#4CC9F0', hot: '#FF6B2C' },
-  light: { bg: '#F4F6F8', card: '#FFFFFF', line: '#E3E8ED', text: '#12161A', muted: '#5D6975', good: '#0FA968', mid: '#D99A00', low: '#E0344F', info: '#0B8FC0', hot: '#E85A1C' },
+  light: { bg: '#FAF7F2', card: '#FFFFFF', line: '#E9E5DB', text: '#1F2B22', muted: '#5C685E', good: '#4C7043', mid: '#9C6D0F', low: '#BC4254', info: '#3A6F92', hot: '#AD5A3E' },
+  dark: { bg: '#19251F', card: '#24332B', line: '#3A4C42', text: '#F3F1EA', muted: '#ADBDB1', good: '#9CCB8B', mid: '#F0C468', low: '#F2909C', info: '#8CC4E4', hot: '#EBA085' },
 } as const;

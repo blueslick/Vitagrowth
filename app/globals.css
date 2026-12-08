@@ -1,23 +1,30 @@
-/* Design tokens (T05, Shaurya). Team "UI ideas" palette.
-   Dark is the default. Add className="light" to <html> or <body> for light mode. */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+/* Design tokens (T05, Shaurya). Cream, sage and terracotta; soft floating cards.
+   Light is the default. The nav bar toggle adds className="dark" to <html>. */
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
 @import "tailwindcss";
 
 :root {
-  --bg: #0B0D10;
-  --card: #15191E;
-  --line: #232A31;
-  --text: #F2F5F7;
-  --muted: #8A96A3;
-  --good: #2EE59D;
-  --mid: #FFD23F;
-  --low: #FF5470;
-  --info: #4CC9F0;
-  --hot: #FF6B2C;
-  --on-good: #062A1B;
-  --btn: #F2F5F7;
-  --on-btn: #0B0D10;
-  --font: 'Inter', system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+  --bg: #FAF7F2;
+  --card: #FFFFFF;
+  --line: #E9E5DB;
+  --text: #1F2B22;
+  --muted: #5C685E;
+  --good: #4C7043;
+  --mid: #9C6D0F;
+  --low: #BC4254;
+  --info: #3A6F92;
+  --hot: #AD5A3E;
+  --blob-a: #DCE7D5;
+  --blob-b: #F6DCCF;
+  --on-good: #FFFFFF;
+  --btn: #4C7043;
+  --on-btn: #FFFFFF;
+  --pot: #C9826A;
+  --pot-face: #3A1D10;
+  --leaf: #6B9E5C;
+  --shadow: 0 1px 2px rgb(60 70 50 / 0.05), 0 10px 26px rgb(60 70 50 / 0.09);
+  --font: 'Nunito', ui-rounded, system-ui, -apple-system, sans-serif;
 
   /* Aliases kept from Keat's placeholder so nothing that used them breaks */
   --tx: var(--text);
@@ -28,20 +35,26 @@
   --b: var(--info);
 }
 
-.light {
-  --bg: #F4F6F8;
-  --card: #FFFFFF;
-  --line: #E3E8ED;
-  --text: #12161A;
-  --muted: #5D6975;
-  --good: #0FA968;
-  --mid: #D99A00;
-  --low: #E0344F;
-  --info: #0B8FC0;
-  --hot: #E85A1C;
-  --on-good: #FFFFFF;
-  --btn: #12161A;
-  --on-btn: #FFFFFF;
+/* Dark mode is a deep forest green, not black. */
+.dark {
+  color-scheme: dark;
+  --bg: #19251F;
+  --card: #24332B;
+  --line: #3A4C42;
+  --text: #F3F1EA;
+  --muted: #ADBDB1;
+  --good: #9CCB8B;
+  --mid: #F0C468;
+  --low: #F2909C;
+  --info: #8CC4E4;
+  --hot: #EBA085;
+  --blob-a: #274034;
+  --blob-b: #3B3129;
+  --on-good: #12240D;
+  --btn: #9CCB8B;
+  --on-btn: #12240D;
+  --leaf: #9CCB8B;
+  --shadow: 0 10px 26px rgb(0 0 0 / 0.25);
 }
 
 * { box-sizing: border-box; }
@@ -55,18 +68,29 @@ html, body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
+/* Soft leaf-and-clay shapes in two corners. */
+body { min-height: 100vh; background: transparent; position: relative; isolation: isolate; }
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60vmax 38vmax at 105% -8%, var(--blob-a) 0 55%, transparent 56%),
+    radial-gradient(46vmax 30vmax at -12% 108%, var(--blob-b) 0 55%, transparent 56%);
+}
 
 a { color: inherit; text-decoration: none; }
 
-/* Small grey caps labels */
-.caps { font-size: 11px; letter-spacing: 0.08em; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+/* Anything painted as a card floats. Matches both inline styles and Tailwind classes, so screens need no edits. */
+:is([style*="background: var(--card)"], [class*="bg-[var(--card)]"]) { box-shadow: var(--shadow); }
 
-/* Main button: one per screen */
-.btn-primary {
-  background: var(--btn); color: var(--on-btn); border: none; border-radius: 999px;
-  padding: 14px 20px; font-weight: 700; font-size: 15px; width: 100%; font-family: inherit; cursor: pointer;
+/* Small caps labels */
+.caps { font-size: 11px; letter-spacing: 0.08em; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+
+/* Rounded pill buttons. One .btn-primary per screen. */
+.btn-primary, .btn-secondary {
+  display: block; width: 100%; text-align: center; border-radius: 999px; padding: 15px 20px;
+  font-family: inherit; font-size: 16px; font-weight: 800; cursor: pointer; transition: transform 120ms ease;
 }
-.btn-secondary {
-  background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 999px;
-  padding: 14px 20px; font-weight: 600; font-size: 15px; width: 100%; font-family: inherit; cursor: pointer;
-}
+.btn-primary { background: var(--btn); color: var(--on-btn); border: none; box-shadow: var(--shadow); }
+.btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled) { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .btn-primary, .btn-secondary { transition: none; } }
