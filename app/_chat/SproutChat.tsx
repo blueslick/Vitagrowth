@@ -70,8 +70,9 @@ export default function SproutChat() {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
   }, [msgs, busy, open]);
 
-  // Onboarding has its own flow; keep the screen clear there.
-  if (path.startsWith('/onboarding')) return null;
+  // Only on Home and Progress. Form screens (onboarding, check-in, meal, activity) have their
+  // own buttons at the top and bottom, and a floating button would cover them on short screens.
+  if (path !== '/' && !path.startsWith('/progress')) return null;
 
   async function send(text: string) {
     const t = text.trim();
