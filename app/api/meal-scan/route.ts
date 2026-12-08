@@ -51,7 +51,7 @@ export async function POST(req: Request) {
     model: MEAL_MODEL,
     system: MEAL_SCAN_SYSTEM,
     content,
-    maxTokens: 300,
+    maxTokens: 2000,
   });
   if (reply === null) return failed();
 

@@ -18,6 +18,9 @@ export async function callClaude(opts: {
   system: string;
   content: ContentBlock[];
   maxTokens: number;
+  // Sonnet 5.5 and Haiku 5.5 think by default, and thinking counts toward maxTokens.
+  // Low effort keeps these short jobs fast and leaves room for the answer.
+  effort?: 'low' | 'medium' | 'high';
 }): Promise<string | null> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) {
@@ -38,6 +41,7 @@ export async function callClaude(opts: {
         max_tokens: opts.maxTokens,
         system: opts.system,
         messages: [{ role: 'user', content: opts.content }],
+        output_config: { effort: opts.effort ?? 'low' },
       }),
       signal: AbortSignal.timeout(CLAUDE_TIMEOUT_MS),
     });
@@ -45,7 +49,13 @@ export async function callClaude(opts: {
       console.error('Claude API error', res.status, await res.text().catch(() => ''));
       return null;
     }
-    const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+    const data = (await res.json()) as {
+      content?: { type: string; text?: string }[];
+      stop_reason?: string;
+    };
+    if (data.stop_reason && data.stop_reason !== 'end_turn') {
+      console.error('Claude stopped early:', data.stop_reason);
+    }
     const text = (data.content ?? [])
       .filter((b) => b.type === 'text' && typeof b.text === 'string')
       .map((b) => b.text)

@@ -96,7 +96,7 @@ export async function POST(req: Request) {
     model: COACH_MODEL,
     system: COACH_SYSTEM,
     content: [{ type: 'text', text: JSON.stringify(input) }],
-    maxTokens: 150,
+    maxTokens: 1000,
   });
   const message = reply === null ? null : parseCoachReply(reply);
   return message === null ? fallback() : Response.json({ message });
