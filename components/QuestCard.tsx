@@ -11,6 +11,8 @@ type Props = {
   highlight?: boolean;
   detail?: string;
   onClick?: () => void;
+  // T36: false hides the progress bar (plan preview has no progress yet). Default true.
+  showBar?: boolean;
 };
 
 const questColor: Record<QuestId, string> = { move: theme.good, eat: theme.hot, mind: theme.info };
@@ -24,13 +26,16 @@ const questIcon: Record<QuestId, string> = {
 const progressText = (p: number, t: number, unit: Props['unit']) =>
   unit === 'checkin' ? (p >= t ? 'Done' : 'To do') : `${Math.round(p)} / ${t} ${unit === 'minutes' ? 'min' : 'meals'}`;
 
-export default function QuestCard({ id, title, progress, target, unit, done, highlight, detail, onClick }: Props) {
+export default function QuestCard({ id, title, progress, target, unit, done, highlight, detail, onClick, showBar = true }: Props) {
   const filled = highlight && !done;
   // T36: share of the target done so far, full when the quest is done.
   const pct = done ? 100 : target > 0 ? Math.max(0, Math.min(100, (progress / target) * 100)) : 0;
+  const status = detail ?? progressText(progress, target, unit);
+  // T36: the bar is aria-hidden (a progressbar inside a button is not announced), so the progress text goes in the button's name.
   return (
     <button
       onClick={onClick}
+      aria-label={`${title}, ${status}`}
       className="q-card"
       style={{
         width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', marginTop: 10,
@@ -54,15 +59,16 @@ export default function QuestCard({ id, title, progress, target, unit, done, hig
             {done && <span className="q-tick" aria-hidden="true">✓ </span>}{title}
           </span>
           <span style={{ color: filled ? theme.onGood : done ? theme.good : theme.muted, whiteSpace: 'nowrap' }}>
-            {detail ?? progressText(progress, target, unit)}
+            {status}
           </span>
         </span>
-        <span className="q-bar" role="progressbar" aria-label={`${title} progress`}
-          aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(progress, target)}
-          style={{ background: filled ? `color-mix(in srgb, ${theme.onGood} 30%, transparent)` : theme.line }}>
-          <span className={done ? 'q-bar-fill q-done' : 'q-bar-fill'}
-            style={{ width: `${pct}%`, background: filled ? theme.onGood : done ? theme.good : questColor[id] }} />
-        </span>
+        {showBar && (
+          <span className="q-bar" aria-hidden="true"
+            style={{ background: filled ? `color-mix(in srgb, ${theme.onGood} 30%, transparent)` : theme.line }}>
+            <span className="q-bar-fill"
+              style={{ width: `${pct}%`, background: filled ? theme.onGood : done ? theme.good : questColor[id] }} />
+          </span>
+        )}
       </span>
     </button>
   );

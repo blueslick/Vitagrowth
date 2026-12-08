@@ -59,7 +59,7 @@ export default function PlanSummary({ plan, quests, kgLost }: Props) {
       <div>
         <div className="caps" style={{ marginBottom: 4 }}>First three quests</div>
         {quests.slice(0, 3).map((q) => (
-          <QuestCard key={q.id} id={q.id} title={q.title} progress={0} target={q.target} unit={q.unit} />
+          <QuestCard key={q.id} id={q.id} title={q.title} progress={0} target={q.target} unit={q.unit} showBar={false} />
         ))}
       </div>
 

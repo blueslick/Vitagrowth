@@ -37,7 +37,7 @@ Lives in the coach bubble and on the plan screen.
 |---|---|---|
 | `ScoreRing` | `score, readiness, label?, size?` | Home hero number |
 | `StreakBar` | `streak, xp, level, sleepHours?` | Home chips + XP bar |
-| `QuestCard` | `id, title, progress, target, unit, done?, highlight?, detail?, onClick?` | Home |
+| `QuestCard` | `id, title, progress, target, unit, done?, highlight?, detail?, onClick?, showBar?` | Home (bars on); Onboarding plan screen via `PlanSummary` (`showBar={false}`) |
 | `CalorieRing` | `eaten, target, size?` | Home, meal scan |
 | `MoodPicker` | `value?, onChange` | Check-in |
 | `CoachBubble` | `message, readiness?, streak?, loading?` | Home |

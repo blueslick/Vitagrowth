@@ -96,7 +96,8 @@ a { color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .btn-primary, .btn-secondary { transition: none; } }
 
 /* T36: quest progress bars and light motion (Shaurya). */
-.q-card { animation: q-rise 420ms ease-out both; }
+/* backwards, not both: the entrance must not hold transform after it ends, or it overrides the :active press scale. */
+.q-card { animation: q-rise 420ms ease-out backwards; transition: transform 120ms ease; }
 .q-card:active { transform: scale(0.985); }
 .q-card:nth-of-type(2) { animation-delay: 60ms; }
 .q-card:nth-of-type(3) { animation-delay: 120ms; }
