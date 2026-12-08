@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import Link from 'next/link';
+import NavBar from './_nav/NavBar';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -8,30 +8,15 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
-const NAV = [
-  { href: '/', label: 'Home' },
-  { href: '/checkin', label: 'Check in' },
-  { href: '/log/meal', label: 'Meal' },
-  { href: '/log/activity', label: 'Activity' },
-];
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body>
-        <div style={{ maxWidth: 430, margin: '0 auto', minHeight: '100vh', paddingBottom: 72 }}>{children}</div>
-        <nav style={{
-          position: 'fixed', bottom: 0, left: 0, right: 0, background: '#151a20',
-          borderTop: '1px solid #232a33', display: 'flex', justifyContent: 'center',
-        }}>
-          <div style={{ display: 'flex', width: '100%', maxWidth: 430 }}>
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} style={{ flex: 1, textAlign: 'center', padding: '16px 0', fontSize: 13, color: '#8b97a5' }}>
-                {n.label}
-              </Link>
-            ))}
-          </div>
-        </nav>
+        {/* Phone column, a bit wider on tablets. Pages marked data-wide get two columns on laptops. */}
+        <div className="mx-auto min-h-screen max-w-[430px] pb-24 md:max-w-[560px] lg:has-[[data-wide]]:max-w-[920px]">
+          {children}
+        </div>
+        <NavBar />
       </body>
     </html>
   );

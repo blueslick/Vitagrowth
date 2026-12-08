@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { CalorieRing, CoachBubble, QuestCard, StreakBar, theme, readinessLabel } from '@/components';
+import { CalorieRing, QuestCard, Sprout, StreakBar, theme, readinessColor, readinessLabel } from '@/components';
 import {
   dayEndOn, endToday, getProgress, getState, questProgressOn, questsOn, readinessOn,
   resetDemo, setEndMessage, useAppState,
@@ -83,17 +83,36 @@ export default function Home() {
     }).then((m) => { if (m) setEndMessage(today, m); });
   }
 
+  const dateLabel = new Date().toLocaleDateString('en-SG', { weekday: 'long', day: 'numeric', month: 'short' });
+  const accent = readiness ? readinessColor[readiness] : theme.good;
+
   return (
-    <main style={{ padding: 16, display: 'grid', gap: 12 }}>
-      <div className="caps">Hi {state.profile.name}</div>
+    <main data-wide className="grid content-start gap-4 p-4 lg:grid-cols-2 lg:gap-6 lg:pt-10">
+      <div className="grid content-start gap-4">
+        <header>
+          <div className="caps">{dateLabel}</div>
+          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800 }}>Hi {state.profile.name}</h1>
+        </header>
 
-      <StreakBar streak={p.streak} xp={p.xp} level={p.level} sleepHours={prog.sleepHours ?? undefined} />
+        {/* Hero: how today looks, what the coach says, and the one main action. */}
+        <section aria-label="Coach" style={{
+          background: theme.card, borderRadius: 20, border: `1px solid ${theme.line}`, borderTop: `4px solid ${accent}`,
+          padding: 20, display: 'grid', justifyItems: 'center', textAlign: 'center', gap: 10,
+        }}>
+          <Sprout readiness={ui} streak={p.streak} size={96} />
+          <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: accent }}>
+            {readiness ? readinessLabel[readiness] : 'How are you today?'}
+          </h2>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>{coachText}</p>
+          {readiness
+            ? <Link href="/checkin" style={{ fontSize: 13, color: theme.muted, textDecoration: 'underline' }}>Update check-in</Link>
+            : <Link href="/checkin" className="btn-primary" style={{ marginTop: 6 }}>Check in</Link>}
+        </section>
 
-      <section aria-label="Coach" style={{ display: 'grid', gap: 6 }}>
-        <div className="caps">{readiness ? `Coach · ${readinessLabel[readiness]}` : 'Coach'}</div>
-        <CoachBubble message={coachText} readiness={ui} streak={p.streak} />
-      </section>
+        <StreakBar streak={p.streak} xp={p.xp} level={p.level} sleepHours={prog.sleepHours ?? undefined} />
+      </div>
 
+      <div className="grid content-start gap-4">
       <section aria-label="Quests">
         <div className="caps" style={{ marginBottom: 2 }}>Today&apos;s quests</div>
         {quests.map((q) => {
@@ -125,12 +144,6 @@ export default function Home() {
         </div>
       </section>
 
-      <div style={{ display: 'flex', gap: 8 }}>
-        <Link href="/checkin" style={linkBtn(true)}>Check in</Link>
-        <Link href="/log/meal" style={linkBtn(false)}>Log meal</Link>
-        <Link href="/log/activity" style={linkBtn(false)}>Log activity</Link>
-      </div>
-
       <button
         type="button"
         onClick={onEndDay}
@@ -153,7 +166,6 @@ export default function Home() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
         <div style={{ display: 'flex', gap: 16 }}>
           <Link href="/onboarding" style={{ fontSize: 12, color: theme.muted, textDecoration: 'underline' }}>Your plan</Link>
-          <Link href="/progress" style={{ fontSize: 12, color: theme.muted, textDecoration: 'underline' }}>Progress</Link>
         </div>
         <button
           type="button"
@@ -162,6 +174,7 @@ export default function Home() {
         >
           Reset demo
         </button>
+      </div>
       </div>
     </main>
   );
