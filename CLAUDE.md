@@ -1,5 +1,7 @@
 # SJI Hackathon
 
+Follow the team's git and commit rules in @AGENTS.md (task ID in every commit subject, pull --rebase and build before every push, never force-push main).
+
 Read these two sources before planning or building anything. They are the source of truth for scope, owners and order of work.
 
 - **Command centre (Google Sheet):** https://docs.google.com/spreadsheets/d/1vUGbr89dQk-JEY5tNcxzLD-2lQnnt3lLxvvYh1zBxuI/edit
