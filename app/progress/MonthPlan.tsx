@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from 'react';
 import { theme } from '@/components';
 import { todayStr } from '@/lib/dates';
 import type { AppState, Plan } from '@/lib/types';
+import PlanChangeCard from './PlanChangeCard';
 import { MONTH_DAYS, monthCount, monthDays, monthStats, parseDate, planDayOf, type DayStatus, type PlanDay } from './month';
 
 const GOALS: Record<Plan['mode'], string> = {
@@ -115,6 +116,8 @@ export default function MonthPlan({ state }: { state: AppState }) {
           Daily targets: {plan.mode === 'habits' ? '' : `${num(plan.calorieTarget)} kcal, `}{plan.sleepTargetHours} h sleep
         </p>
       </div>
+
+      <PlanChangeCard state={state} />
 
       <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>

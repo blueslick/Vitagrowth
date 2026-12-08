@@ -22,6 +22,7 @@ interface CoachBody {
   readiness?: unknown;
   quests?: Quest[];
   recentLog?: LogEntry[];
+  planChange?: unknown;   // T42: plain-text reason for this week's plan change, if any
 }
 
 // The app's log dates are 'YYYY-MM-DD' in Singapore time. Vercel's clock is UTC, so
@@ -126,6 +127,8 @@ export async function POST(req: Request) {
     readiness,
     quests: quests.map((q) => q?.title).filter((t) => typeof t === 'string'),
     recent: summarise(log, today),
+    // Words only. The app already decided the numbers in it.
+    planChange: typeof body.planChange === 'string' && body.planChange.trim() !== '' ? body.planChange.trim().slice(0, 300) : undefined,
   };
 
   const reply = await callClaude({

@@ -22,6 +22,7 @@ interface ChatBody {
     quests?: unknown;
     kcalToday?: unknown;
     calorieTarget?: unknown;
+    planChange?: unknown;   // T42: plain-text reason for this week's plan change, if any
   };
 }
 
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
     quests: Array.isArray(c.quests) ? c.quests.map((q) => str(q, 80)).filter(Boolean).slice(0, 5) : [],
     kcalToday: num(c.kcalToday),
     calorieTarget: num(c.calorieTarget),
+    planChange: str(c.planChange, 300) || undefined,
     conversation: messages,
   };
 

@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Sprout from '@/components/Sprout';
-import { entriesOn, questsOn, readinessOn, useAppState } from '@/lib/store';
+import { entriesOn, planChangeText, questsOn, readinessOn, useAppState } from '@/lib/store';
 import { todayStr } from '@/lib/dates';
 
 interface Msg {
@@ -91,6 +91,7 @@ export default function SproutChat() {
             quests: questsOn(state, today).map((q) => q.title),
             kcalToday: entriesOn(state, today).reduce((s, e) => (e.type === 'meal' ? s + e.data.kcal : s), 0),
             calorieTarget: state.plan.calorieTarget,
+            planChange: planChangeText(state, today),
           }
         : {};
       const res = await fetch('/api/chat', {

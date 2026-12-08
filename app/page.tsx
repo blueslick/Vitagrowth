@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { CalorieRing, QuestCard, Sprout, StreakBar, theme, readinessColor, readinessLabel } from '@/components';
 import {
-  dayEndOn, endToday, getProgress, getState, questProgressOn, questsOn, readinessOn,
+  applyAdaptation, dayEndOn, endToday, getProgress, getState, planChangeText, questProgressOn, questsOn, readinessOn,
   resetDemo, setEndMessage, useAppState, useStoreReady,
 } from '@/lib/store';
 import { coachFallback } from '@/lib/prompts';
@@ -46,6 +46,12 @@ export default function Home() {
     if (ready && state === null) router.replace('/onboarding');
   }, [ready, state, router]);
 
+  // T42: once per plan week, adjust the plan from the last 7 days of logs. Writes only when a week is newly reviewed.
+  const hasState = state !== null;
+  useEffect(() => {
+    if (ready && hasState) applyAdaptation();
+  }, [ready, hasState]);
+
   // Morning coach message: stored fallback first, then one call per date + readiness (cached for the tab session).
   const [morning, setMorning] = useState<{ key: string; text: string } | null>(null);
   useEffect(() => {
@@ -56,6 +62,7 @@ export default function Home() {
     let live = true;
     askCoach('morning', {
       profile: cur.profile, readiness, quests: questsOn(cur, today), recentLog: cur.log.slice(-30),
+      planChange: planChangeText(cur, today),   // words only: the coach may mention it, never set numbers
     }).then((m) => {
       if (!live || !m) return;   // failed or slow: the fallback stays on screen and nothing is cached
       setMorning({ key, text: m });

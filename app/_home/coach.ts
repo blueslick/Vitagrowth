@@ -6,7 +6,7 @@ import type { CoachMode, ReadinessLevel } from '@/lib/prompts';
 export const COACH_CLIENT_TIMEOUT_MS = 8000;
 
 /** POST /api/coach. Resolves to the coach's message, or null on timeout, network error, bad status or empty reply. */
-export async function askCoach(mode: CoachMode, body: { profile: object; readiness: ReadinessLevel; quests: object[]; recentLog: object[] }): Promise<string | null> {
+export async function askCoach(mode: CoachMode, body: { profile: object; readiness: ReadinessLevel; quests: object[]; recentLog: object[]; planChange?: string }): Promise<string | null> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), COACH_CLIENT_TIMEOUT_MS);
   try {
