@@ -19,7 +19,7 @@ Run on 2026-12-08 at `main` cbb118b by Claude for Abby (first run at 25c4f5b). `
 | 7 | Low day: check-in, then a 10-minute walk | 40 XP, Move complete, day counts for streak | XP 440 → 450 → 480, Move 10/10 (local) | Pass |
 | 7, Home streak | Same run, then reload | 6, then 7, still 7 | 6 before and after check-in, 7 after walk, 7 after reload (local) | Pass |
 | 8 | Same meal scanned five times | Valid replies, kcal spread at most 15% | Text input only, see below | Short description: pass. Long description: **fail**. Photo not run |
-| 9a | Picture of a keyboard | `not_food`, no meal logged | `{"error":"not_food"}`; meals 18 → 18 (live). The picture was a drawn keyboard, not a camera photo | Pass, with that limit |
+| 9a | Picture of a keyboard | `not_food`, no meal logged | Real keyboard photo on the live site: not-food message, nothing logged. Pass. | Pass |
 | 9b | No API key: meal photo, morning coach, End day | Manual form works, fallback coach messages shown | `GET /api/coach` returned `keyConfigured: false`. Manual form saved 600 kcal (meals 18 → 19). High-day morning and evening messages matched `COACH_FALLBACKS` (local) | Pass |
 
 ## Case 8 — five-scan spread
