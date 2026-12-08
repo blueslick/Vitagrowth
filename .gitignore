@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.dev.vars
+.secrets.*
+*.pem
+.claude/settings.local.json
+.vscode/settings.json
+.DS_Store
+Thumbs.db
+node_modules/
+.next/
+.vercel/
+dist/
+.venv/
+__pycache__/
+*.pyc
