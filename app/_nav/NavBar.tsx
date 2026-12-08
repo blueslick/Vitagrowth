@@ -11,6 +11,7 @@ const NAV = [
   { href: '/log/meal', label: 'Meal', icon: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-4 5-4 9h4' },
   { href: '/log/activity', label: 'Activity', icon: 'M3 12h4l3-8 4 16 3-8h4' },
   { href: '/progress', label: 'Progress', icon: 'M5 20v-7M12 20V4M19 20v-11' },
+  { href: '/profile', label: 'Profile', icon: 'M12 12.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0' },
 ];
 
 export default function NavBar() {

@@ -22,8 +22,8 @@ export interface DayEnd {
   message: string;     // evening wrap text (fallback until the coach replies)
 }
 
-/** The stored object: the contract AppState plus the End day ledger (Home only). */
-export type StoredState = AppState & { ended?: Record<string, DayEnd> };
+/** The stored object: the contract AppState plus the End day ledger (Home only) and the equipped profile banner (T37). */
+export type StoredState = AppState & { ended?: Record<string, DayEnd>; banner?: string };
 
 // Three cases for the storage key:
 //   missing  = never set up: seed Maya (the stage demo starts here)
@@ -126,6 +126,13 @@ export function endToday(fallbackMessage: string): DayEnd | null {
   const rec: DayEnd = { date, xp: s.xp, streakCounts: s.streakCounts, streak: getProgress(cur).streak, message: fallbackMessage };
   write({ ...cur, ended: { ...(cur.ended ?? {}), [date]: rec } });
   return rec;
+}
+
+/** Saves the profile banner the user equipped (T37). The rules fall back to Seedling if it is not unlocked. */
+export function setBanner(id: string) {
+  const cur = read();
+  if (!cur) return;
+  write({ ...cur, banner: id });
 }
 
 /** Replaces the evening wrap text for an already-ended day (called once the coach replies). */

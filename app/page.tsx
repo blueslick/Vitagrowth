@@ -15,6 +15,8 @@ import type { Quest, Readiness } from '@/lib/types';
 import { askCoach, readCachedMorning, writeCachedMorning } from './_home/coach';
 import WeekStrip from './_home/WeekStrip';
 import Brand from '@/components/Brand';
+import BannerArt from '@/app/_profile/BannerArt';
+import { equippedBanner } from '@/lib/rules/rewards';
 
 const PRE_CHECKIN = "Good morning. Start with a quick check-in and I'll set today's quests.";
 
@@ -71,6 +73,7 @@ export default function Home() {
   const ui: Readiness = readiness ?? 'medium';
   const nextQuest = quests.find((q) => !p.questsDone.includes(q.id))?.id;
   const ended = dayEndOn(state, today);
+  const banner = equippedBanner(p.level, state.banner);   // profile banner (T37): Seedling unless a higher one is equipped
 
   const coachText = readiness
     ? (morning?.key === `${today}:${readiness}`
@@ -115,6 +118,10 @@ export default function Home() {
           background: theme.card, borderRadius: 20, border: `1px solid ${theme.line}`, borderTop: `4px solid ${accent}`,
           padding: 20, display: 'grid', justifyItems: 'center', textAlign: 'center', gap: 10,
         }}>
+          {/* Thin strip of the equipped profile banner across the top of the hero (T37). */}
+          <div aria-hidden="true" style={{ width: 'calc(100% + 40px)', height: 36, margin: '-20px -20px 0', overflow: 'hidden' }}>
+            <BannerArt banner={banner} />
+          </div>
           <Sprout readiness={ui} streak={p.streak} size={96} />
           <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: accent }}>
             {readiness ? readinessLabel[readiness] : 'How are you today?'}
@@ -125,7 +132,10 @@ export default function Home() {
             : <Link href="/checkin" className="btn-primary" style={{ marginTop: 6 }}>Check in</Link>}
         </section>
 
-        <StreakBar streak={p.streak} xp={p.xp} level={p.level} sleepHours={prog.sleepHours ?? undefined} />
+        {/* Level and XP link to the profile, where the banners are (T37). */}
+        <Link href="/profile" aria-label={`Level ${p.level}, ${p.xp} XP. Open your profile`} style={{ display: 'block', borderRadius: 20 }}>
+          <StreakBar streak={p.streak} xp={p.xp} level={p.level} sleepHours={prog.sleepHours ?? undefined} />
+        </Link>
       </div>
 
       <div className="grid content-start gap-4">
