@@ -4,32 +4,43 @@
 import Link from 'next/link';
 import { ACTIVITY_EFFORTS, ACTIVITY_KINDS, useActivityForm } from '../_logic/activity';
 
+// Styling only. Colours come from the theme tokens in app/globals.css.
+const caps = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]';
+const input =
+  'w-full rounded-[14px] border border-[var(--line)] bg-[var(--card)] px-3 py-3 text-base text-[var(--text)] outline-none focus-visible:border-[var(--good)]';
+const chip = (on: boolean) =>
+  `rounded-full border px-4 py-2 font-semibold ${
+    on
+      ? 'border-transparent bg-[var(--btn)] text-[var(--on-btn)]'
+      : 'border-[var(--line)] bg-[var(--card)] text-[var(--text)]'
+  }`;
+
 export default function ActivityPage() {
   const a = useActivityForm();
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col gap-4 p-4 text-sm">
+    <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col gap-5 p-4 text-sm">
       <header className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold">Log activity</h1>
-        <Link href="/" className="underline">Cancel</Link>
+        <h1 className="text-xl font-extrabold">Log activity</h1>
+        <Link href="/" className="text-sm text-[var(--muted)] underline underline-offset-4">Cancel</Link>
       </header>
 
       <form
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault();
           a.confirm();
         }}
       >
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1">Type</legend>
+          <legend className={`${caps} mb-2`}>Type</legend>
           <div className="flex flex-wrap gap-2">
             {ACTIVITY_KINDS.map((k) => (
               <button
                 key={k.value}
                 type="button"
                 aria-pressed={a.kind === k.value}
-                className={`rounded border px-3 py-2 ${a.kind === k.value ? 'bg-black text-white' : ''}`}
+                className={chip(a.kind === k.value)}
                 onClick={() => a.setKind(k.value)}
               >
                 {k.label}
@@ -38,10 +49,10 @@ export default function ActivityPage() {
           </div>
         </fieldset>
 
-        <label className="flex flex-col gap-1">
-          <span>Minutes</span>
+        <label className="flex flex-col gap-1.5">
+          <span className={caps}>Minutes</span>
           <input
-            className="rounded border p-2"
+            className={input}
             inputMode="numeric"
             value={a.minutes}
             onChange={(e) => a.setMinutes(e.target.value)}
@@ -49,14 +60,14 @@ export default function ActivityPage() {
         </label>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1">Effort</legend>
-          <div className="flex gap-2">
+          <legend className={`${caps} mb-2`}>Effort</legend>
+          <div className="grid grid-cols-3 gap-2">
             {ACTIVITY_EFFORTS.map((ef) => (
               <button
                 key={ef.value}
                 type="button"
                 aria-pressed={a.effort === ef.value}
-                className={`flex-1 rounded border px-3 py-2 ${a.effort === ef.value ? 'bg-black text-white' : ''}`}
+                className={chip(a.effort === ef.value)}
                 onClick={() => a.setEffort(ef.value)}
               >
                 {ef.label}
@@ -65,9 +76,9 @@ export default function ActivityPage() {
           </div>
         </fieldset>
 
-        {a.notice && <p role="alert">{a.notice}</p>}
+        {a.notice && <p role="alert" className="text-sm font-semibold text-[var(--low)]">{a.notice}</p>}
 
-        <button type="submit" className="rounded bg-black px-4 py-3 text-white disabled:opacity-40" disabled={a.saving}>
+        <button type="submit" className="btn-primary disabled:opacity-40" disabled={a.saving}>
           Confirm
         </button>
       </form>

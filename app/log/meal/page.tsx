@@ -4,6 +4,8 @@
 import Link from 'next/link';
 import { useMealScan, type EstimateField } from '../_logic/meal-scan';
 import { PORTIONS } from '@/lib/prompts';
+import { useAppState } from '@/lib/store';
+import CalorieRing from '@/components/CalorieRing';
 
 const MACRO_FIELDS: { key: EstimateField; label: string }[] = [
   { key: 'protein_g', label: 'Protein (g)' },
@@ -11,26 +13,44 @@ const MACRO_FIELDS: { key: EstimateField; label: string }[] = [
   { key: 'fat_g', label: 'Fat (g)' },
 ];
 
+// Styling only. Colours come from the theme tokens in app/globals.css.
+const card = 'flex flex-col gap-3 rounded-[14px] border border-[var(--line)] bg-[var(--card)] p-4';
+const label = 'flex flex-col gap-1.5';
+const caps = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]';
+const input =
+  'w-full rounded-[14px] border border-[var(--line)] bg-[var(--bg)] px-3 py-3 text-base text-[var(--text)] outline-none focus-visible:border-[var(--good)] disabled:opacity-40';
+const chip = (on: boolean) =>
+  `rounded-full border px-4 py-2 font-semibold disabled:opacity-40 ${
+    on
+      ? 'border-transparent bg-[var(--btn)] text-[var(--on-btn)]'
+      : 'border-[var(--line)] bg-[var(--card)] text-[var(--text)]'
+  }`;
+const linkButton = 'self-start text-sm text-[var(--muted)] underline underline-offset-4';
+const error = 'text-sm font-semibold text-[var(--low)]';
+
 export default function MealScanPage() {
   const m = useMealScan();
   const busy = m.phase === 'loading' || m.saving;
+  const appState = useAppState();
+  const dailyTarget = appState?.plan.calorieTarget ?? 0;
+  const kcalNow = Number(m.draft.kcal) || 0;
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col gap-4 p-4 text-sm">
+    <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col gap-5 p-4 text-sm">
       <header className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold">Log a meal</h1>
-        <Link href="/" className="underline">Cancel</Link>
+        <h1 className="text-xl font-extrabold">Log a meal</h1>
+        <Link href="/" className="text-sm text-[var(--muted)] underline underline-offset-4">Cancel</Link>
       </header>
 
       {(m.phase === 'input' || m.phase === 'loading') && (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-4">
           <div role="group" aria-label="Scan type" className="grid grid-cols-2 gap-2">
             <button
               type="button"
               aria-pressed={m.mode === 'quick'}
               disabled={busy}
               onClick={() => m.setMode('quick')}
-              className={`rounded border px-4 py-2 disabled:opacity-40 ${m.mode === 'quick' ? 'bg-black text-white' : ''}`}
+              className={chip(m.mode === 'quick')}
             >
               Quick
             </button>
@@ -39,35 +59,36 @@ export default function MealScanPage() {
               aria-pressed={m.mode === 'detailed'}
               disabled={busy}
               onClick={() => m.setMode('detailed')}
-              className={`rounded border px-4 py-2 disabled:opacity-40 ${m.mode === 'detailed' ? 'bg-black text-white' : ''}`}
+              className={chip(m.mode === 'detailed')}
             >
               Detailed
             </button>
           </div>
 
-          <label className="flex flex-col gap-1">
-            <span>Photo</span>
+          <label className={label}>
+            <span className={caps}>Photo</span>
             <input
               type="file"
               accept="image/*"
               disabled={busy}
               onChange={(e) => m.choosePhoto(e.target.files?.[0])}
+              className="text-sm text-[var(--muted)] file:mr-3 file:rounded-full file:border file:border-[var(--line)] file:bg-[var(--card)] file:px-4 file:py-2 file:font-semibold file:text-[var(--text)]"
             />
           </label>
           {m.photo && (
             <div className="flex flex-col gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- data URL preview */}
-              <img src={m.photo.previewUrl} alt="Meal preview" className="w-full rounded" />
-              <button type="button" className="self-start underline" onClick={m.removePhoto} disabled={busy}>
+              <img src={m.photo.previewUrl} alt="Meal preview" className="w-full rounded-[14px]" />
+              <button type="button" className={linkButton} onClick={m.removePhoto} disabled={busy}>
                 Remove photo
               </button>
             </div>
           )}
-          {m.photoError && <p role="alert">{m.photoError}</p>}
+          {m.photoError && <p role="alert" className={error}>{m.photoError}</p>}
 
           {m.mode === 'detailed' && (
-            <div className="flex flex-col gap-1">
-              <span>Portion</span>
+            <div className="flex flex-col gap-2">
+              <span className={caps}>Portion</span>
               <div className="grid grid-cols-3 gap-2">
                 {PORTIONS.map((p) => (
                   <button
@@ -76,7 +97,7 @@ export default function MealScanPage() {
                     aria-pressed={m.portion === p}
                     disabled={busy}
                     onClick={() => m.setPortion(p)}
-                    className={`rounded border px-2 py-2 disabled:opacity-40 ${m.portion === p ? 'bg-black text-white' : ''}`}
+                    className={chip(m.portion === p)}
                   >
                     {p.charAt(0).toUpperCase() + p.slice(1)}
                   </button>
@@ -85,10 +106,10 @@ export default function MealScanPage() {
             </div>
           )}
 
-          <label className="flex flex-col gap-1">
-            <span>{m.mode === 'detailed' ? "What's in it?" : 'Or describe it'}</span>
+          <label className={label}>
+            <span className={caps}>{m.mode === 'detailed' ? "What's in it?" : 'Or describe it'}</span>
             <textarea
-              className="rounded border p-2"
+              className={input}
               rows={3}
               value={m.text}
               disabled={busy}
@@ -99,7 +120,7 @@ export default function MealScanPage() {
 
           <button
             type="button"
-            className="rounded bg-black px-4 py-3 text-white disabled:opacity-40"
+            className="btn-primary disabled:opacity-40"
             disabled={!m.canEstimate}
             onClick={m.submitEstimate}
           >
@@ -109,46 +130,50 @@ export default function MealScanPage() {
       )}
 
       {m.phase === 'not_food' && (
-        <section role="status" className="flex flex-col gap-3">
+        <section role="status" className={card}>
           <p>That doesn&apos;t look like food, so nothing was logged.</p>
-          <button type="button" className="rounded border px-4 py-3" onClick={m.tryAgain}>
+          <button type="button" className="btn-secondary" onClick={m.tryAgain}>
             Try again
           </button>
         </section>
       )}
 
       {m.phase === 'estimate' && (
-        <section aria-label="Estimate" className="flex flex-col gap-3 rounded border p-3">
-          <h2 className="font-semibold">Estimate</h2>
-          <p className="text-xs text-gray-500">Check the numbers before you confirm.</p>
-          {m.notice && <p role="alert">{m.notice}</p>}
+        <section aria-label="Estimate" className={card}>
+          <div className="flex flex-col gap-1">
+            <h2 className="text-base font-bold">Estimate</h2>
+            <p className="text-xs text-[var(--muted)]">Check the numbers before you confirm.</p>
+          </div>
+          {m.notice && <p role="alert" className={error}>{m.notice}</p>}
 
-          <label className="flex flex-col gap-1">
-            <span>Name</span>
+          <label className={label}>
+            <span className={caps}>Name</span>
             <input
-              className="rounded border p-2"
+              className={input}
               value={m.draft.name}
               onChange={(e) => m.updateDraft('name', e.target.value)}
             />
           </label>
 
-          {/* SHAURYA SWAP: calorie ring. Keep this input; the ring can show the kcal value beside it. */}
-          <label className="flex flex-col gap-1">
-            <span>Calories (kcal)</span>
-            <input
-              className="rounded border p-2"
-              inputMode="numeric"
-              value={m.draft.kcal}
-              onChange={(e) => m.updateDraft('kcal', e.target.value)}
-            />
-          </label>
+          <div className="flex items-end gap-3">
+            {appState && <CalorieRing eaten={kcalNow} target={dailyTarget} size={112} />}
+            <label className={`${label} flex-1`}>
+              <span className={caps}>Calories (kcal)</span>
+              <input
+                className={input}
+                inputMode="numeric"
+                value={m.draft.kcal}
+                onChange={(e) => m.updateDraft('kcal', e.target.value)}
+              />
+            </label>
+          </div>
 
           <div className="grid grid-cols-3 gap-2">
             {MACRO_FIELDS.map((f) => (
-              <label key={f.key} className="flex flex-col gap-1">
-                <span>{f.label}</span>
+              <label key={f.key} className={label}>
+                <span className={caps}>{f.label}</span>
                 <input
-                  className="rounded border p-2"
+                  className={input}
                   inputMode="numeric"
                   value={m.draft[f.key]}
                   onChange={(e) => m.updateDraft(f.key, e.target.value)}
@@ -159,13 +184,13 @@ export default function MealScanPage() {
 
           <button
             type="button"
-            className="rounded bg-black px-4 py-3 text-white disabled:opacity-40"
+            className="btn-primary disabled:opacity-40"
             disabled={m.saving}
             onClick={m.confirmEstimate}
           >
             Confirm
           </button>
-          <button type="button" className="self-start underline" onClick={m.tryAgain}>
+          <button type="button" className={linkButton} onClick={m.tryAgain}>
             Scan again
           </button>
         </section>
@@ -173,37 +198,37 @@ export default function MealScanPage() {
 
       {m.phase === 'manual' && (
         <form
-          className="flex flex-col gap-3 rounded border p-3"
+          className={card}
           onSubmit={(e) => {
             e.preventDefault();
             m.confirmManual();
           }}
         >
-          <h2 className="font-semibold">Enter the meal</h2>
-          {m.notice && <p role="alert">{m.notice}</p>}
+          <h2 className="text-base font-bold">Enter the meal</h2>
+          {m.notice && <p role="alert" className={error}>{m.notice}</p>}
 
-          <label className="flex flex-col gap-1">
-            <span>Name</span>
+          <label className={label}>
+            <span className={caps}>Name</span>
             <input
-              className="rounded border p-2"
+              className={input}
               value={m.manual.name}
               onChange={(e) => m.updateManual('name', e.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1">
-            <span>Calories (kcal)</span>
+          <label className={label}>
+            <span className={caps}>Calories (kcal)</span>
             <input
-              className="rounded border p-2"
+              className={input}
               inputMode="numeric"
               value={m.manual.kcal}
               onChange={(e) => m.updateManual('kcal', e.target.value)}
             />
           </label>
 
-          <button type="submit" className="rounded bg-black px-4 py-3 text-white disabled:opacity-40" disabled={m.saving}>
+          <button type="submit" className="btn-primary disabled:opacity-40" disabled={m.saving}>
             Save meal
           </button>
-          <button type="button" className="self-start underline" onClick={m.tryAgain}>
+          <button type="button" className={linkButton} onClick={m.tryAgain}>
             Scan again
           </button>
         </form>
