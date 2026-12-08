@@ -1,145 +1,168 @@
 'use client';
-// Home screen (Track B, Keat). Reads the store, calls rules and the coach route.
-// Visual components from components/* (Shaurya) replace the inline bits as they land.
+// Home screen (Track B, Keat). Reads the store, runs the rules, shows Shaurya's components.
+// Numbers come from lib/rules via lib/store. The coach only writes words (app/api/coach).
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { resetDemo, useAppState, getProgress, questsOn, readinessOn } from '@/lib/store';
+import { CalorieRing, CoachBubble, QuestCard, StreakBar, theme, readinessLabel } from '@/components';
+import {
+  dayEndOn, endToday, getProgress, getState, questProgressOn, questsOn, readinessOn,
+  resetDemo, setEndMessage, useAppState,
+} from '@/lib/store';
+import { coachFallback } from '@/lib/prompts';
 import { todayStr } from '@/lib/dates';
-import type { Readiness } from '@/lib/types';
+import type { Quest, Readiness } from '@/lib/types';
+import { askCoach, readCachedMorning, writeCachedMorning } from './_home/coach';
 
-const FALLBACK: Record<string, string> = {
-  high: "You're well rested today. Start with your 30 minutes while the energy is there.",
-  medium: 'A steady day. Log your first meal and take the session at an easy pace.',
-  low: 'Rough night, so today is lighter. A 10-minute walk still counts and keeps your streak.',
-  evening: 'You showed up today, and that is what builds the habit. Check in again tomorrow morning.',
-};
+const PRE_CHECKIN = "Good morning. Start with a quick check-in and I'll set today's quests.";
 
-async function askCoach(body: object, fallback: string): Promise<string> {
-  try {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 8000);
-    const res = await fetch('/api/coach', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body), signal: ctl.signal,
-    });
-    clearTimeout(t);
-    if (!res.ok) return fallback;
-    const j = await res.json();
-    return typeof j.message === 'string' && j.message ? j.message : fallback;
-  } catch { return fallback; }
+// Where each quest card goes. Mind on a low day goes to the breathing timer.
+function questRoute(q: Quest): string {
+  if (q.id === 'move') return '/log/activity';
+  if (q.id === 'eat') return '/log/meal';
+  return q.needsBreathing ? '/checkin/breathe' : '/checkin';
 }
 
-const card: React.CSSProperties = { background: '#151a20', borderRadius: 16, padding: 16 };
-const btn: React.CSSProperties = { flex: 1, textAlign: 'center', padding: '12px 8px', borderRadius: 12, background: '#2ee59d', color: '#000', fontWeight: 700, fontSize: 14 };
+const linkBtn = (primary: boolean): React.CSSProperties => ({
+  flex: 1, textAlign: 'center', padding: '12px 8px', borderRadius: 999, fontWeight: 700, fontSize: 14,
+  background: primary ? theme.btn : theme.card,
+  color: primary ? theme.onBtn : theme.text,
+  border: primary ? 'none' : `1px solid ${theme.line}`,
+});
 
 export default function Home() {
+  const router = useRouter();
   const state = useAppState();
-  const [coach, setCoach] = useState<string>('');
-  const [evening, setEvening] = useState<string>('');
-
   const today = todayStr();
   const readiness: Readiness | null = state ? readinessOn(state, today) : null;
-  const checkinCount = state ? state.log.filter((e) => e.date === today && e.type === 'checkin').length : 0;
 
+  // Morning coach message: stored fallback first, then one call per date + readiness (cached for the tab session).
+  const [morning, setMorning] = useState<{ key: string; text: string } | null>(null);
   useEffect(() => {
-    if (!state) return;
-    const r = readiness ?? 'medium';
-    setCoach(readiness ? FALLBACK[r] : 'Good morning. Start with a quick check-in and I will set today\'s quests.');
     if (!readiness) return;
+    const key = `${today}:${readiness}`;
+    const cached = readCachedMorning(today, readiness);
+    if (cached) { setMorning({ key, text: cached }); return; }
+    const cur = getState();
+    if (!cur) return;
     let live = true;
-    askCoach({
-      mode: 'morning', profile: state.profile, readiness: r,
-      quests: questsOn(state, today), recentLog: state.log.slice(-30),
-    }, FALLBACK[r]).then((m) => { if (live) setCoach(m); });
+    askCoach('morning', {
+      profile: cur.profile, readiness, quests: questsOn(cur, today), recentLog: cur.log.slice(-30),
+    }).then((m) => {
+      if (!live || !m) return;   // failed or slow: the fallback stays on screen and nothing is cached
+      setMorning({ key, text: m });
+      writeCachedMorning(today, readiness, m);
+    });
     return () => { live = false; };
-    // re-ask only when the check-in changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readiness, checkinCount, !!state]);
+  }, [today, readiness]);
 
-  if (!state) return <main style={{ padding: 20, color: '#8b97a5' }}>Loading…</main>;
+  if (!state) return <main style={{ padding: 20, color: theme.muted }}>Loading…</main>;
 
   const p = getProgress(state);
   const quests = questsOn(state, today);
+  const prog = questProgressOn(state, today);
   const target = state.plan.calorieTarget;
-  const pct = Math.min(1, p.kcalToday / target);
-  const R = 46, C = 2 * Math.PI * R;
-  const xpInLevel = p.xp % 100;
+  const ui: Readiness = readiness ?? 'medium';
+  const nextQuest = quests.find((q) => !p.questsDone.includes(q.id))?.id;
+  const ended = dayEndOn(state, today);
 
-  async function endDay() {
-    if (!state) return;
-    const msg = await askCoach({
-      mode: 'evening', profile: state.profile, readiness: readiness ?? 'medium',
-      quests, recentLog: state.log.slice(-30),
-    }, FALLBACK.evening);
-    setEvening(msg);
+  const coachText = readiness
+    ? (morning?.key === `${today}:${readiness}` ? morning.text : coachFallback('morning', readiness))
+    : PRE_CHECKIN;
+
+  // End day: records the result once for today, then asks the coach for the evening wrap.
+  // The record is written first, so a double tap or reload cannot score the day twice.
+  function onEndDay() {
+    const rec = endToday(coachFallback('evening', 'medium'));
+    if (!rec) return;   // already ended today
+    const cur = getState();
+    if (!cur) return;
+    askCoach('evening', {
+      profile: cur.profile, readiness: readinessOn(cur, today) ?? 'medium',
+      quests: questsOn(cur, today), recentLog: cur.log.slice(-30),
+    }).then((m) => { if (m) setEndMessage(today, m); });
   }
 
   return (
     <main style={{ padding: 16, display: 'grid', gap: 12 }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <div style={{ fontSize: 13, color: '#8b97a5' }}>Hi {state.profile.name}</div>
-          <div style={{ fontSize: 22, fontWeight: 800 }}>🔥 {p.streak}-day streak</div>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 13, color: '#8b97a5' }}>Level {p.level}</div>
-          <div style={{ fontWeight: 700 }}>{p.xp} XP</div>
-        </div>
-      </header>
-      <div style={{ height: 8, background: '#232a33', borderRadius: 9 }}>
-        <div style={{ width: `${xpInLevel}%`, height: '100%', background: '#2ee59d', borderRadius: 9 }} />
-      </div>
+      <div className="caps">Hi {state.profile.name}</div>
 
-      <section style={card} aria-label="Coach">
-        <div style={{ fontSize: 11, color: '#8b97a5', marginBottom: 4 }}>
-          COACH{readiness ? ` · ${readiness.toUpperCase()} READINESS` : ''}
-        </div>
-        <div>{coach}</div>
+      <StreakBar streak={p.streak} xp={p.xp} level={p.level} sleepHours={prog.sleepHours ?? undefined} />
+
+      <section aria-label="Coach" style={{ display: 'grid', gap: 6 }}>
+        <div className="caps">{readiness ? `Coach · ${readinessLabel[readiness]}` : 'Coach'}</div>
+        <CoachBubble message={coachText} readiness={ui} streak={p.streak} />
       </section>
 
-      <section style={{ display: 'grid', gap: 8 }} aria-label="Quests">
+      <section aria-label="Quests">
+        <div className="caps" style={{ marginBottom: 2 }}>Today&apos;s quests</div>
         {quests.map((q) => {
           const done = p.questsDone.includes(q.id);
+          // Progress for the card. Done quests show their full target; mind counts only after a check-in (and breathing, if needed).
+          const raw = q.id === 'move' ? prog.move : q.id === 'eat' ? prog.meals : (prog.checkin && !q.needsBreathing ? 1 : 0);
           return (
-            <div key={q.id} style={{ ...card, display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: done ? 0.6 : 1 }}>
-              <div>
-                <div style={{ fontWeight: 700 }}>{q.title}</div>
-                <div style={{ fontSize: 12, color: '#8b97a5' }}>{q.id.toUpperCase()}{q.needsBreathing ? ' · includes breathing' : ''}</div>
-              </div>
-              <div style={{ fontSize: 22 }}>{done ? '✅' : '⬜'}</div>
-            </div>
+            <QuestCard
+              key={q.id}
+              id={q.id}
+              title={q.title}
+              progress={done ? q.target : raw}
+              target={q.target}
+              unit={q.unit}
+              done={done}
+              highlight={q.id === nextQuest}
+              detail={q.needsBreathing && !done ? 'Breathe 2 min' : undefined}
+              onClick={() => router.push(questRoute(q))}
+            />
           );
         })}
       </section>
 
-      <section style={{ ...card, display: 'flex', alignItems: 'center', gap: 16 }} aria-label="Calories">
-        <svg width="110" height="110" viewBox="0 0 110 110" role="img" aria-label={`${p.kcalToday} of ${target} calories`}>
-          <circle cx="55" cy="55" r={R} fill="none" stroke="#232a33" strokeWidth="10" />
-          <circle cx="55" cy="55" r={R} fill="none" stroke="#2ee59d" strokeWidth="10" strokeLinecap="round"
-            strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 55 55)" />
-          <text x="55" y="53" textAnchor="middle" fill="#eef2f6" fontSize="20" fontWeight="800">{p.kcalToday}</text>
-          <text x="55" y="70" textAnchor="middle" fill="#8b97a5" fontSize="10">kcal</text>
-        </svg>
+      <section aria-label="Calories" style={{ display: 'flex', alignItems: 'center', gap: 16, background: theme.card, borderRadius: theme.radius, padding: 14 }}>
+        <CalorieRing eaten={p.kcalToday} target={target} size={120} />
         <div>
-          <div style={{ fontWeight: 700 }}>Target {target} kcal</div>
-          <div style={{ fontSize: 12, color: '#8b97a5' }}>Logged today. Estimates only, not medical advice.</div>
+          <div style={{ fontWeight: 700 }}>Target {target.toLocaleString()} kcal</div>
+          <div style={{ fontSize: 12, color: theme.muted }}>Logged today. Estimates only, not medical advice.</div>
         </div>
       </section>
 
       <div style={{ display: 'flex', gap: 8 }}>
-        <Link href="/checkin" style={btn}>Check in</Link>
-        <Link href="/log/meal" style={btn}>Log meal</Link>
-        <Link href="/log/activity" style={btn}>Log activity</Link>
+        <Link href="/checkin" style={linkBtn(true)}>Check in</Link>
+        <Link href="/log/meal" style={linkBtn(false)}>Log meal</Link>
+        <Link href="/log/activity" style={linkBtn(false)}>Log activity</Link>
       </div>
 
-      <button onClick={endDay} style={{ ...btn, flex: 'none', border: 0, cursor: 'pointer', background: '#232a33', color: '#eef2f6' }}>
-        End day
+      <button
+        type="button"
+        onClick={onEndDay}
+        disabled={!!ended}
+        style={{
+          ...linkBtn(false), flex: 'none', cursor: ended ? 'default' : 'pointer', fontFamily: 'inherit',
+          opacity: ended ? 0.6 : 1,
+        }}
+      >
+        {ended ? 'Day ended' : 'End day'}
       </button>
-      {evening && <section style={card} aria-label="Evening wrap">{evening}</section>}
 
-      <button onClick={resetDemo} style={{ background: 'none', border: 0, color: '#8b97a5', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>
-        Reset demo
-      </button>
+      {ended && (
+        <section aria-label="Evening wrap" style={{ background: theme.card, borderRadius: theme.radius, padding: '12px 14px', display: 'grid', gap: 4 }}>
+          <div className="caps">Evening wrap · +{ended.xp} XP · {ended.streak}-day streak</div>
+          <div style={{ lineHeight: 1.5 }}>{ended.message}</div>
+        </section>
+      )}
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+        <div style={{ display: 'flex', gap: 16 }}>
+          <Link href="/onboarding" style={{ fontSize: 12, color: theme.muted, textDecoration: 'underline' }}>Your plan</Link>
+          <Link href="/progress" style={{ fontSize: 12, color: theme.muted, textDecoration: 'underline' }}>Progress</Link>
+        </div>
+        <button
+          type="button"
+          onClick={() => resetDemo()}
+          style={{ background: 'none', border: 0, color: theme.muted, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}
+        >
+          Reset demo
+        </button>
+      </div>
     </main>
   );
 }
