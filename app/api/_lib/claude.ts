@@ -1,0 +1,78 @@
+// Shared server-only helper for the Claude routes (Track A, Dan).
+// Plain fetch to the Messages API, so no extra npm package.
+// Returns the reply text, or null on no key, timeout, HTTP error or empty reply.
+// Callers always have a stored fallback for null.
+import { CLAUDE_TIMEOUT_MS } from '@/lib/prompts';
+
+export type ImageMediaType = 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
+
+export type ContentBlock =
+  | { type: 'text'; text: string }
+  | {
+      type: 'image';
+      source: { type: 'base64'; media_type: ImageMediaType; data: string };
+    };
+
+export async function callClaude(opts: {
+  model: string;
+  system: string;
+  content: ContentBlock[];
+  maxTokens: number;
+}): Promise<string | null> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return null;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: opts.model,
+        max_tokens: opts.maxTokens,
+        system: opts.system,
+        messages: [{ role: 'user', content: opts.content }],
+      }),
+      signal: AbortSignal.timeout(CLAUDE_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.error('Claude API error', res.status, await res.text().catch(() => ''));
+      return null;
+    }
+    const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+    const text = (data.content ?? [])
+      .filter((b) => b.type === 'text' && typeof b.text === 'string')
+      .map((b) => b.text)
+      .join('')
+      .trim();
+    return text === '' ? null : text;
+  } catch (err) {
+    console.error('Claude call failed', err instanceof Error ? err.name : err);
+    return null;
+  }
+}
+
+// Accepts raw base64 or a data URL. Returns the bare base64 and its media type,
+// or null when the image type is not one Claude accepts.
+export function parseImage(input: string): { data: string; mediaType: ImageMediaType } | null {
+  let data = input.trim();
+  let declared: string | undefined;
+  const m = /^data:([^;]+);base64,/.exec(data);
+  if (m) {
+    declared = m[1];
+    data = data.slice(m[0].length);
+  }
+  const allowed: ImageMediaType[] = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+  if (declared && allowed.includes(declared as ImageMediaType)) {
+    return { data, mediaType: declared as ImageMediaType };
+  }
+  // No usable prefix: sniff the first bytes.
+  if (data.startsWith('/9j/')) return { data, mediaType: 'image/jpeg' };
+  if (data.startsWith('iVBORw0KGgo')) return { data, mediaType: 'image/png' };
+  if (data.startsWith('R0lGOD')) return { data, mediaType: 'image/gif' };
+  if (data.startsWith('UklGR')) return { data, mediaType: 'image/webp' };
+  return null;
+}

@@ -3,9 +3,9 @@
 // Self-contained on purpose: no imports, so it works before lib/types.ts lands.
 
 // ---- Models ------------------------------------------------------------------
-// Confirm these in the Anthropic Console (task T03).
-// The spec asks for a stronger model for meal photos and a fast one for the coach.
-export const MEAL_MODEL = 'claude-opus-5-5';
+// Chosen in T03: Sonnet for meal photos, Haiku for the coach's speed.
+// Switch meals to 'claude-opus-5-5' only if the five-scan spread (T22) is over 15%.
+export const MEAL_MODEL = 'claude-sonnet-5-5';
 export const COACH_MODEL = 'claude-haiku-5-5';
 
 // Every Claude call gives up after this and returns the stored fallback.
