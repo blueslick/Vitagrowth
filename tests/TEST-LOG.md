@@ -92,3 +92,7 @@ The single failure came back in 2.0 s, well under the 8 s timeout and far too fa
 Totals for the long description since the bug was first reported: 5 failures in 35 runs (4 of 15 at cbb118b, 1 of 20 at 443c193). After the fix: 0 of 10.
 
 **What this does and does not show:** 10 clean runs is a small sample. A failure rate near 1 in 20 would give no failures in 10 runs about 60% of the time, so this does not prove the fix. The spread also moved: the 19 valid replies before the fix spread 17.1%, which is over the 15% limit. The 10 after the fix spread 12.7%, but that is too few runs to call it fixed. The spread is not fixed by this change. `temperature` cannot be lowered on Sonnet 5.5 (non-default values are rejected), so the next step is a larger run at a higher effort setting, measured before it is adopted.
+
+## Team testing at lunch
+
+Reported by Abby on 2026-12-08: the team did a lot of testing at lunch and found no problems. Devices, steps, revision and counts were not recorded, so the case results above are unchanged.
