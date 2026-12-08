@@ -1,6 +1,8 @@
 'use client';
 
 // Markup only. All state, API calls and store writes live in app/log/_logic/meal-scan.ts.
+// Layout: camera-first capture, then a nutrition card with one big calorie number,
+// a daily ring and three macro tiles. Colours come from the theme tokens in app/globals.css.
 import Link from 'next/link';
 import { useMealScan, type EstimateField } from '../_logic/meal-scan';
 import { PORTIONS } from '@/lib/prompts';
@@ -8,26 +10,52 @@ import { entriesOn, useAppState } from '@/lib/store';
 import { todayStr } from '@/lib/dates';
 import CalorieRing from '@/components/CalorieRing';
 
-const MACRO_FIELDS: { key: EstimateField; label: string }[] = [
-  { key: 'protein_g', label: 'Protein (g)' },
-  { key: 'carbs_g', label: 'Carbs (g)' },
-  { key: 'fat_g', label: 'Fat (g)' },
+type MacroKey = Extract<EstimateField, 'protein_g' | 'carbs_g' | 'fat_g'>;
+const MACROS: { key: MacroKey; label: string; color: string; kcalPerG: number }[] = [
+  { key: 'protein_g', label: 'Protein', color: 'var(--low)', kcalPerG: 4 },
+  { key: 'carbs_g', label: 'Carbs', color: 'var(--mid)', kcalPerG: 4 },
+  { key: 'fat_g', label: 'Fat', color: 'var(--info)', kcalPerG: 9 },
 ];
 
-// Styling only. Colours come from the theme tokens in app/globals.css.
-const card = 'flex flex-col gap-3 rounded-[14px] border border-[var(--line)] bg-[var(--card)] p-4';
-const label = 'flex flex-col gap-1.5';
+const card = 'rounded-[24px] border border-[var(--line)] bg-[var(--card)] p-5';
 const caps = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]';
-const input =
-  'w-full rounded-[14px] border border-[var(--line)] bg-[var(--bg)] px-3 py-3 text-base text-[var(--text)] outline-none focus-visible:border-[var(--good)] disabled:opacity-40';
-const chip = (on: boolean) =>
-  `rounded-full border px-4 py-2 font-semibold disabled:opacity-40 ${
-    on
-      ? 'border-transparent bg-[var(--btn)] text-[var(--on-btn)]'
-      : 'border-[var(--line)] bg-[var(--card)] text-[var(--text)]'
-  }`;
-const linkButton = 'self-start text-sm text-[var(--muted)] underline underline-offset-4';
-const error = 'text-sm font-semibold text-[var(--low)]';
+const field =
+  'w-full rounded-[16px] border border-[var(--line)] bg-[var(--bg)] px-4 py-3 text-base text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus-visible:border-[var(--good)] disabled:opacity-40';
+const bigNumber =
+  'w-full min-w-0 bg-transparent font-extrabold tabular-nums text-[var(--text)] outline-none focus-visible:underline decoration-[var(--good)] underline-offset-4';
+const error = 'rounded-[16px] bg-[var(--bg)] px-4 py-3 text-sm font-semibold text-[var(--low)]';
+
+function CameraIcon() {
+  return (
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </svg>
+  );
+}
+
+function FlameIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 2c1 3.5-1.5 5.2-1.5 8 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.3 2.2-3 2.3 1.6 4 4.3 4 7.2C19 20.6 15.9 23 12 23s-7-2.4-7-6.3C5 11.5 10.5 8.6 12 2z" />
+    </svg>
+  );
+}
+
+function Header({ title }: { title: string }) {
+  return (
+    <header className="flex items-center justify-between pt-2">
+      <h1 className="text-[26px] font-extrabold tracking-tight">{title}</h1>
+      <Link
+        href="/"
+        aria-label="Cancel"
+        className="grid h-10 w-10 place-items-center rounded-full border border-[var(--line)] bg-[var(--card)] text-lg text-[var(--muted)]"
+      >
+        ×
+      </Link>
+    </header>
+  );
+}
 
 export default function MealScanPage() {
   const m = useMealScan();
@@ -40,62 +68,78 @@ export default function MealScanPage() {
     ? entriesOn(appState, todayStr()).reduce((s, e) => (e.type === 'meal' ? s + e.data.kcal : s), 0)
     : 0;
   const kcalAfter = kcalEarlier + kcalNow;
+  const left = dailyTarget - kcalAfter;
+  // Share of this meal's calories from each macro, for the small bars.
+  const macroKcal = MACROS.map((f) => (Number(m.draft[f.key]) || 0) * f.kcalPerG);
+  const macroTotal = macroKcal.reduce((a, b) => a + b, 0);
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col gap-5 p-4 text-sm">
-      <header className="flex items-center justify-between">
-        <h1 className="text-xl font-extrabold">Log a meal</h1>
-        <Link href="/" className="text-sm text-[var(--muted)] underline underline-offset-4">Cancel</Link>
-      </header>
-
+    <main className="flex min-h-screen w-full flex-col gap-5 px-4 pb-6 text-sm">
       {(m.phase === 'input' || m.phase === 'loading') && (
-        <section className="flex flex-col gap-4">
-          <div role="group" aria-label="Scan type" className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              aria-pressed={m.mode === 'quick'}
-              disabled={busy}
-              onClick={() => m.setMode('quick')}
-              className={chip(m.mode === 'quick')}
-            >
-              Quick
-            </button>
-            <button
-              type="button"
-              aria-pressed={m.mode === 'detailed'}
-              disabled={busy}
-              onClick={() => m.setMode('detailed')}
-              className={chip(m.mode === 'detailed')}
-            >
-              Detailed
-            </button>
-          </div>
+        <>
+          <Header title="Log a meal" />
 
-          <label className={label}>
-            <span className={caps}>Photo</span>
+          {/* Camera tile: the whole tile is the file picker. On phones it offers camera or library. */}
+          <label
+            className={`relative block aspect-[4/3] w-full overflow-hidden rounded-[28px] border-2 ${
+              m.photo ? 'border-transparent' : 'border-dashed border-[var(--line)]'
+            } bg-[var(--card)] ${busy ? 'pointer-events-none' : 'cursor-pointer'}`}
+          >
             <input
               type="file"
               accept="image/*"
               disabled={busy}
               onChange={(e) => m.choosePhoto(e.target.files?.[0])}
-              className="text-sm text-[var(--muted)] file:mr-3 file:rounded-full file:border file:border-[var(--line)] file:bg-[var(--card)] file:px-4 file:py-2 file:font-semibold file:text-[var(--text)]"
+              className="sr-only"
             />
+            {m.photo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- data URL preview
+              <img src={m.photo.previewUrl} alt="Meal preview" className="h-full w-full object-cover" />
+            ) : (
+              <span className="flex h-full flex-col items-center justify-center gap-3 text-[var(--muted)]">
+                <span className="grid h-16 w-16 place-items-center rounded-full bg-[var(--btn)] text-[var(--on-btn)]">
+                  <CameraIcon />
+                </span>
+                <span className="text-base font-bold text-[var(--text)]">Snap your meal</span>
+                <span className="text-xs">Take a photo or choose one</span>
+              </span>
+            )}
+            {m.phase === 'loading' && (
+              <span className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/55 text-white backdrop-blur-[2px]">
+                <span className="h-10 w-10 animate-spin rounded-full border-4 border-white/30 border-t-white" />
+                <span className="text-sm font-semibold">Reading your meal…</span>
+              </span>
+            )}
           </label>
-          {m.photo && (
-            <div className="flex flex-col gap-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- data URL preview */}
-              <img src={m.photo.previewUrl} alt="Meal preview" className="w-full rounded-[14px]" />
-              <button type="button" className={linkButton} onClick={m.removePhoto} disabled={busy}>
-                Remove photo
-              </button>
-            </div>
+          {m.photo && !busy && (
+            <button type="button" onClick={m.removePhoto} className="-mt-3 self-center text-xs font-semibold text-[var(--muted)]">
+              Remove photo
+            </button>
           )}
           {m.photoError && <p role="alert" className={error}>{m.photoError}</p>}
+
+          {/* Quick / Detailed segmented control */}
+          <div role="group" aria-label="Scan type" className="grid grid-cols-2 rounded-full bg-[var(--card)] p-1">
+            {(['quick', 'detailed'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={m.mode === mode}
+                disabled={busy}
+                onClick={() => m.setMode(mode)}
+                className={`rounded-full py-2.5 text-sm font-bold transition-colors disabled:opacity-40 ${
+                  m.mode === mode ? 'bg-[var(--btn)] text-[var(--on-btn)]' : 'text-[var(--muted)]'
+                }`}
+              >
+                {mode === 'quick' ? 'Quick' : 'Detailed'}
+              </button>
+            ))}
+          </div>
 
           {m.mode === 'detailed' && (
             <div className="flex flex-col gap-2">
               <span className={caps}>Portion</span>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="flex gap-2">
                 {PORTIONS.map((p) => (
                   <button
                     key={p}
@@ -103,7 +147,11 @@ export default function MealScanPage() {
                     aria-pressed={m.portion === p}
                     disabled={busy}
                     onClick={() => m.setPortion(p)}
-                    className={chip(m.portion === p)}
+                    className={`flex-1 rounded-full border py-2 text-sm font-semibold disabled:opacity-40 ${
+                      m.portion === p
+                        ? 'border-transparent bg-[var(--good)] text-[var(--on-good)]'
+                        : 'border-[var(--line)] bg-[var(--card)] text-[var(--text)]'
+                    }`}
                   >
                     {p.charAt(0).toUpperCase() + p.slice(1)}
                   </button>
@@ -112,138 +160,193 @@ export default function MealScanPage() {
             </div>
           )}
 
-          <label className={label}>
+          <label className="flex flex-col gap-2">
             <span className={caps}>{m.mode === 'detailed' ? "What's in it?" : 'Or describe it'}</span>
             <textarea
-              className={input}
-              rows={3}
+              className={field}
+              rows={m.mode === 'detailed' ? 3 : 2}
               value={m.text}
               disabled={busy}
-              placeholder={m.mode === 'detailed' ? 'e.g. 1 cup rice, fried chicken thigh, cooked in oil, iced milo' : undefined}
+              placeholder={
+                m.mode === 'detailed'
+                  ? 'e.g. 1 cup rice, fried chicken thigh, cooked in oil, iced milo'
+                  : 'e.g. chicken rice with egg'
+              }
               onChange={(e) => m.setText(e.target.value)}
             />
           </label>
 
           <button
             type="button"
-            className="btn-primary disabled:opacity-40"
+            className="btn-primary mt-1 py-4 text-base disabled:opacity-40"
             disabled={!m.canEstimate}
             onClick={m.submitEstimate}
           >
-            {m.phase === 'loading' ? 'Estimating…' : 'Estimate'}
+            {m.phase === 'loading' ? 'Estimating…' : 'Estimate calories'}
           </button>
-        </section>
+        </>
       )}
 
       {m.phase === 'not_food' && (
-        <section role="status" className={card}>
-          <p>That doesn&apos;t look like food, so nothing was logged.</p>
-          <button type="button" className="btn-secondary" onClick={m.tryAgain}>
-            Try again
-          </button>
-        </section>
+        <>
+          <Header title="Log a meal" />
+          <section role="status" className={`${card} flex flex-col items-center gap-4 py-10 text-center`}>
+            <span className="text-4xl" aria-hidden="true">🤔</span>
+            <div className="flex flex-col gap-1">
+              <h2 className="text-lg font-extrabold">That doesn&apos;t look like food</h2>
+              <p className="text-[var(--muted)]">Nothing was logged. Try another photo or describe the meal.</p>
+            </div>
+            <button type="button" className="btn-primary" onClick={m.tryAgain}>
+              Try again
+            </button>
+          </section>
+        </>
       )}
 
       {m.phase === 'estimate' && (
-        <section aria-label="Estimate" className={card}>
-          <div className="flex flex-col gap-1">
-            <h2 className="text-base font-bold">Estimate</h2>
-            <p className="text-xs text-[var(--muted)]">Check the numbers before you confirm.</p>
-          </div>
-          {m.notice && <p role="alert" className={error}>{m.notice}</p>}
+        <section aria-label="Estimate" className="flex flex-col gap-4">
+          {m.photo ? (
+            <div className="relative -mx-4 aspect-[4/3] overflow-hidden rounded-b-[32px]">
+              {/* eslint-disable-next-line @next/next/no-img-element -- data URL preview */}
+              <img src={m.photo.previewUrl} alt="Your meal" className="h-full w-full object-cover" />
+              <button
+                type="button"
+                onClick={m.tryAgain}
+                aria-label="Scan again"
+                className="absolute left-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-black/50 text-lg text-white backdrop-blur"
+              >
+                ←
+              </button>
+            </div>
+          ) : (
+            <Header title="Your meal" />
+          )}
 
-          <label className={label}>
-            <span className={caps}>Name</span>
+          <div className="flex flex-col gap-1">
+            <span className={caps}>Estimate · tap any number to edit</span>
             <input
-              className={input}
+              aria-label="Meal name"
+              className="w-full bg-transparent text-[24px] font-extrabold tracking-tight text-[var(--text)] outline-none focus-visible:underline decoration-[var(--good)] underline-offset-4"
               value={m.draft.name}
               onChange={(e) => m.updateDraft('name', e.target.value)}
             />
-          </label>
+          </div>
+          {m.notice && <p role="alert" className={error}>{m.notice}</p>}
 
-          <div className="flex items-end gap-3">
-            {appState && <CalorieRing eaten={kcalAfter} target={dailyTarget} size={112} />}
-            <label className={`${label} flex-1`}>
-              <span className={caps}>This meal (kcal)</span>
+          {/* Calories: big number for this meal, ring for the day after it */}
+          <div className={`${card} flex items-center gap-4`}>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[var(--hot)]">
+                <FlameIcon />
+                <span className={caps}>Calories</span>
+              </span>
               <input
-                className={input}
+                aria-label="Calories for this meal"
                 inputMode="numeric"
+                className={`${bigNumber} text-[44px] leading-none`}
                 value={m.draft.kcal}
                 onChange={(e) => m.updateDraft('kcal', e.target.value)}
               />
               {appState && (
                 <span className="text-xs text-[var(--muted)]">
-                  {kcalEarlier.toLocaleString()} earlier today + this meal
-                  {kcalAfter > dailyTarget ? ` · ${(kcalAfter - dailyTarget).toLocaleString()} over target` : ''}
+                  {left >= 0 ? (
+                    <>
+                      <b className="text-[var(--text)]">{left.toLocaleString()}</b> left today after this
+                    </>
+                  ) : (
+                    <>
+                      <b className="text-[var(--low)]">{(-left).toLocaleString()}</b> over today&apos;s target
+                    </>
+                  )}
                 </span>
               )}
-            </label>
+            </div>
+            {appState && <CalorieRing eaten={kcalAfter} target={dailyTarget} size={104} />}
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            {MACRO_FIELDS.map((f) => (
-              <label key={f.key} className={label}>
-                <span className={caps}>{f.label}</span>
-                <input
-                  className={input}
-                  inputMode="numeric"
-                  value={m.draft[f.key]}
-                  onChange={(e) => m.updateDraft(f.key, e.target.value)}
-                />
-              </label>
-            ))}
+          {/* Macro tiles */}
+          <div className="grid grid-cols-3 gap-3">
+            {MACROS.map((f, i) => {
+              const share = macroTotal > 0 ? Math.round((macroKcal[i] / macroTotal) * 100) : 0;
+              return (
+                <div key={f.key} className="flex flex-col gap-2 rounded-[20px] border border-[var(--line)] bg-[var(--card)] p-3">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full" style={{ background: f.color }} />
+                    <span className="text-xs font-semibold text-[var(--muted)]">{f.label}</span>
+                  </span>
+                  <span className="flex items-baseline gap-0.5">
+                    <input
+                      aria-label={`${f.label} in grams`}
+                      inputMode="numeric"
+                      className={`${bigNumber} text-[24px] leading-none`}
+                      value={m.draft[f.key]}
+                      onChange={(e) => m.updateDraft(f.key, e.target.value)}
+                    />
+                    <span className="text-xs font-semibold text-[var(--muted)]">g</span>
+                  </span>
+                  <span className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--line)]">
+                    <span
+                      className="block h-full rounded-full transition-[width] duration-500"
+                      style={{ width: `${share}%`, background: f.color }}
+                    />
+                  </span>
+                </div>
+              );
+            })}
           </div>
 
           <button
             type="button"
-            className="btn-primary disabled:opacity-40"
+            className="btn-primary mt-1 py-4 text-base disabled:opacity-40"
             disabled={m.saving}
             onClick={m.confirmEstimate}
           >
-            Confirm
+            {m.saving ? 'Saving…' : 'Log this meal'}
           </button>
-          <button type="button" className={linkButton} onClick={m.tryAgain}>
+          <button type="button" className="self-center text-sm font-semibold text-[var(--muted)]" onClick={m.tryAgain}>
             Scan again
           </button>
         </section>
       )}
 
       {m.phase === 'manual' && (
-        <form
-          className={card}
-          onSubmit={(e) => {
-            e.preventDefault();
-            m.confirmManual();
-          }}
-        >
-          <h2 className="text-base font-bold">Enter the meal</h2>
-          {m.notice && <p role="alert" className={error}>{m.notice}</p>}
-
-          <label className={label}>
-            <span className={caps}>Name</span>
-            <input
-              className={input}
-              value={m.manual.name}
-              onChange={(e) => m.updateManual('name', e.target.value)}
-            />
-          </label>
-          <label className={label}>
-            <span className={caps}>Calories (kcal)</span>
-            <input
-              className={input}
-              inputMode="numeric"
-              value={m.manual.kcal}
-              onChange={(e) => m.updateManual('kcal', e.target.value)}
-            />
-          </label>
-
-          <button type="submit" className="btn-primary disabled:opacity-40" disabled={m.saving}>
-            Save meal
-          </button>
-          <button type="button" className={linkButton} onClick={m.tryAgain}>
-            Scan again
-          </button>
-        </form>
+        <>
+          <Header title="Enter the meal" />
+          <form
+            className={`${card} flex flex-col gap-4`}
+            onSubmit={(e) => {
+              e.preventDefault();
+              m.confirmManual();
+            }}
+          >
+            {m.notice && <p role="alert" className={error}>{m.notice}</p>}
+            <label className="flex flex-col gap-2">
+              <span className={caps}>Name</span>
+              <input
+                className={field}
+                value={m.manual.name}
+                placeholder="e.g. chicken rice"
+                onChange={(e) => m.updateManual('name', e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-2">
+              <span className={caps}>Calories (kcal)</span>
+              <input
+                className={field}
+                inputMode="numeric"
+                value={m.manual.kcal}
+                placeholder="e.g. 600"
+                onChange={(e) => m.updateManual('kcal', e.target.value)}
+              />
+            </label>
+            <button type="submit" className="btn-primary py-4 text-base disabled:opacity-40" disabled={m.saving}>
+              {m.saving ? 'Saving…' : 'Save meal'}
+            </button>
+            <button type="button" className="self-center text-sm font-semibold text-[var(--muted)]" onClick={m.tryAgain}>
+              Scan again
+            </button>
+          </form>
+        </>
       )}
     </main>
   );
