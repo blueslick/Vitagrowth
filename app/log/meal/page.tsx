@@ -232,6 +232,14 @@ export default function MealScanPage() {
           >
             {m.phase === 'loading' ? 'Estimating…' : 'Estimate calories'}
           </button>
+          {/* T41: several dishes on a table go through their own screen */}
+          <Link
+            href="/log/meal/shared"
+            aria-disabled={busy}
+            className={`btn-secondary py-3 text-center text-sm ${busy ? 'pointer-events-none opacity-40' : ''}`}
+          >
+            Sharing dishes at a table? Use Shared dishes →
+          </Link>
           <button
             type="button"
             className="self-center text-sm font-semibold text-[var(--muted)] underline underline-offset-4 disabled:opacity-40"
