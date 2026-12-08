@@ -5,7 +5,7 @@ import { theme } from '@/components';
 import { todayStr } from '@/lib/dates';
 import type { AppState, Plan } from '@/lib/types';
 import PlanChangeCard from './PlanChangeCard';
-import { MONTH_DAYS, monthCount, monthDays, monthStats, parseDate, planDayOf, type DayStatus, type PlanDay } from './month';
+import { MONTH_DAYS, monthCount, monthDays, monthStats, parseDate, planDayOf, weekComplete, type DayStatus, type PlanDay } from './month';
 import LevelPath from './LevelPath';
 
 const GOALS: Record<Plan['mode'], string> = {
@@ -32,6 +32,27 @@ const card: CSSProperties = {
 
 const short = (date: string) => parseDate(date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' });
 const num = (n: number) => Math.round(n).toLocaleString('en-US');
+
+// The chosen view is remembered per viewer. Storage can be blocked or full, and the page works without it.
+type PlanView = 'calendar' | 'path';
+const VIEW_KEY = 'progress-plan-view';
+
+function readView(): PlanView | null {
+  try {
+    const v = window.localStorage.getItem(VIEW_KEY);
+    return v === 'calendar' || v === 'path' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveView(v: PlanView) {
+  try {
+    window.localStorage.setItem(VIEW_KEY, v);
+  } catch {
+    // Not remembered this time; the toggle still works.
+  }
+}
 
 function Calendar({ days }: { days: PlanDay[] }) {
   const offset = (parseDate(days[0].date).getDay() + 6) % 7; // Monday first
@@ -91,7 +112,12 @@ export default function MonthPlan({ state }: { state: AppState }) {
   const months = monthCount(plan.days);
   const current = Math.min(months - 1, Math.max(0, Math.floor((dayNo - 1) / MONTH_DAYS)));
   const [picked, setPicked] = useState<number | null>(null);
-  const [view, setView] = useState<'calendar' | 'path'>('calendar');
+  // page.tsx mounts this only once the browser has read storage, so the remembered view never mismatches the server render.
+  const [view, setView] = useState<PlanView>(() => readView() ?? 'calendar');
+  const chooseView = (v: PlanView) => {
+    setView(v);
+    saveView(v);
+  };
   const month = Math.min(picked ?? current, months - 1);
 
   const days = monthDays(state, month, today);
@@ -122,6 +148,19 @@ export default function MonthPlan({ state }: { state: AppState }) {
       <PlanChangeCard state={state} />
 
       <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div role="group" aria-label="Choose view" style={{ display: 'flex', gap: 6, alignSelf: 'flex-start' }}>
+          {(['calendar', 'path'] as const).map((v) => (
+            <button key={v} type="button" onClick={() => chooseView(v)} aria-pressed={v === view}
+              style={{
+                minWidth: 88, height: 32, padding: '0 12px', borderRadius: 10, fontSize: 13, fontWeight: 800, cursor: 'pointer',
+                background: v === view ? theme.text : 'transparent',
+                color: v === view ? 'var(--bg)' : theme.muted,
+                border: `2px solid ${v === view ? theme.text : theme.line}`,
+              }}>
+              {v === 'calendar' ? 'Calendar' : 'Path'}
+            </button>
+          ))}
+        </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>
             Month {month + 1}
@@ -146,20 +185,7 @@ export default function MonthPlan({ state }: { state: AppState }) {
             </div>
           )}
         </div>
-        <div role="group" aria-label="Choose view" style={{ display: 'flex', gap: 6 }}>
-          {(['calendar', 'path'] as const).map((v) => (
-            <button key={v} type="button" onClick={() => setView(v)} aria-pressed={v === view}
-              style={{
-                flex: 1, height: 36, borderRadius: 10, fontSize: 13, fontWeight: 800, cursor: 'pointer',
-                background: v === view ? theme.text : 'transparent',
-                color: v === view ? 'var(--bg)' : theme.muted,
-                border: `2px solid ${v === view ? theme.text : theme.line}`,
-              }}>
-              {v === 'calendar' ? 'Calendar' : 'Path'}
-            </button>
-          ))}
-        </div>
-        {view === 'calendar' ? <Calendar days={days} /> : <LevelPath days={days} />}
+        {view === 'calendar' ? <Calendar days={days} /> : <LevelPath days={days} weekDone={(w) => weekComplete(state, w, today)} />}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
