@@ -121,7 +121,7 @@ export default function CheckinPage() {
         </section>
 
         <button type="button" className="btn-primary" disabled={!checkin} onClick={submit}
-          style={checkin ? undefined : { opacity: 0.4, cursor: 'not-allowed' }}>
+          style={checkin ? undefined : { background: 'var(--line)', color: 'var(--muted)', boxShadow: 'none', cursor: 'not-allowed' }}>
           {checkin ? 'Save check-in' : 'Pick a mood and energy'}
         </button>
       </div>

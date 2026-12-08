@@ -26,9 +26,12 @@ const progressText = (p: number, t: number, unit: Props['unit']) =>
 
 export default function QuestCard({ id, title, progress, target, unit, done, highlight, detail, onClick }: Props) {
   const filled = highlight && !done;
+  // T36: share of the target done so far, full when the quest is done.
+  const pct = done ? 100 : target > 0 ? Math.max(0, Math.min(100, (progress / target) * 100)) : 0;
   return (
     <button
       onClick={onClick}
+      className="q-card"
       style={{
         width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', marginTop: 10,
         borderRadius: theme.radius, fontSize: 15, fontWeight: 800, fontFamily: 'inherit', textAlign: 'left',
@@ -45,9 +48,21 @@ export default function QuestCard({ id, title, progress, target, unit, done, hig
       }}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={questIcon[id]} /></svg>
       </span>
-      <span style={{ flex: 1 }}>{done ? '✓ ' : ''}{title}</span>
-      <span style={{ color: filled ? theme.onGood : done ? theme.good : theme.muted }}>
-        {detail ?? progressText(progress, target, unit)}
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 7 }}>
+        <span style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+          <span style={{ flex: 1 }}>
+            {done && <span className="q-tick" aria-hidden="true">✓ </span>}{title}
+          </span>
+          <span style={{ color: filled ? theme.onGood : done ? theme.good : theme.muted, whiteSpace: 'nowrap' }}>
+            {detail ?? progressText(progress, target, unit)}
+          </span>
+        </span>
+        <span className="q-bar" role="progressbar" aria-label={`${title} progress`}
+          aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(progress, target)}
+          style={{ background: filled ? 'color-mix(in srgb, var(--on-good) 30%, transparent)' : theme.line }}>
+          <span className={done ? 'q-bar-fill q-done' : 'q-bar-fill'}
+            style={{ width: `${pct}%`, background: filled ? theme.onGood : questColor[id] }} />
+        </span>
       </span>
     </button>
   );
