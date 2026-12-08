@@ -59,9 +59,9 @@ export default function QuestCard({ id, title, progress, target, unit, done, hig
         </span>
         <span className="q-bar" role="progressbar" aria-label={`${title} progress`}
           aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(progress, target)}
-          style={{ background: filled ? 'color-mix(in srgb, var(--on-good) 30%, transparent)' : theme.line }}>
+          style={{ background: filled ? `color-mix(in srgb, ${theme.onGood} 30%, transparent)` : theme.line }}>
           <span className={done ? 'q-bar-fill q-done' : 'q-bar-fill'}
-            style={{ width: `${pct}%`, background: filled ? theme.onGood : questColor[id] }} />
+            style={{ width: `${pct}%`, background: filled ? theme.onGood : done ? theme.good : questColor[id] }} />
         </span>
       </span>
     </button>
