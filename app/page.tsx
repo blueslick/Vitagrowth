@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { CalorieRing, QuestCard, Sprout, StreakBar, theme, readinessColor, readinessLabel } from '@/components';
 import {
   dayEndOn, endToday, getProgress, getState, questProgressOn, questsOn, readinessOn,
-  resetDemo, setEndMessage, useAppState,
+  resetDemo, setEndMessage, useAppState, useStoreReady,
 } from '@/lib/store';
 import { coachFallback } from '@/lib/prompts';
 import { todayStr } from '@/lib/dates';
@@ -34,8 +34,14 @@ const linkBtn = (primary: boolean): React.CSSProperties => ({
 export default function Home() {
   const router = useRouter();
   const state = useAppState();
+  const ready = useStoreReady();
   const today = todayStr();
   const readiness: Readiness | null = state ? readinessOn(state, today) : null;
+
+  // No profile after a reset: send the user to onboarding. Renders the loading state until then.
+  useEffect(() => {
+    if (ready && state === null) router.replace('/onboarding');
+  }, [ready, state, router]);
 
   // Morning coach message: stored fallback first, then one call per date + readiness (cached for the tab session).
   const [morning, setMorning] = useState<{ key: string; text: string } | null>(null);
@@ -85,6 +91,12 @@ export default function Home() {
   }
 
   const accent = readiness ? readinessColor[readiness] : theme.good;
+
+  // Reset demo wipes everything, then goes to onboarding as a brand-new user.
+  function onReset() {
+    resetDemo();
+    router.replace('/onboarding');
+  }
 
   return (
     <main data-wide className="grid content-start gap-4 p-4 lg:grid-cols-2 lg:gap-6 lg:pt-10">
@@ -170,7 +182,7 @@ export default function Home() {
         </div>
         <button
           type="button"
-          onClick={() => resetDemo()}
+          onClick={onReset}
           style={{ background: 'none', border: 0, color: theme.muted, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}
         >
           Reset demo

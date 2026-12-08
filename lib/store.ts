@@ -25,40 +25,54 @@ export interface DayEnd {
 /** The stored object: the contract AppState plus the End day ledger (Home only). */
 export type StoredState = AppState & { ended?: Record<string, DayEnd> };
 
+// Three cases for the storage key:
+//   missing  = never set up: seed Maya (the stage demo starts here)
+//   'null'   = reset: no state at all, so the app sends the user to onboarding
+//   a state  = normal use
 function read(): StoredState | null {
   if (typeof window === 'undefined') return null;
   let raw = window.localStorage.getItem(KEY);
-  if (!raw) {
+  if (raw === null) {
     raw = JSON.stringify(makeSeed());
     window.localStorage.setItem(KEY, raw);
   }
   if (raw !== cachedRaw) {
     cachedRaw = raw;
-    try { cachedState = JSON.parse(raw) as StoredState; }
+    try { cachedState = JSON.parse(raw) as StoredState | null; }
     catch { cachedRaw = JSON.stringify(makeSeed()); window.localStorage.setItem(KEY, cachedRaw); cachedState = JSON.parse(cachedRaw); }
   }
   return cachedState;
 }
 
-function write(state: StoredState) {
+function write(state: StoredState | null) {
   window.localStorage.setItem(KEY, JSON.stringify(state));
   listeners.forEach((l) => l());
 }
 
-/** null on the server and during the first client render. */
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  return () => { listeners.delete(cb); };
+}
+
+/** null on the server, during the first client render, and after a reset (no profile yet). */
 export function useAppState(): StoredState | null {
-  return useSyncExternalStore(
-    (cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; },
-    read,
-    () => null,
-  );
+  return useSyncExternalStore(subscribe, read, () => null);
+}
+
+/** false on the server and during hydration, true once the browser has read storage. Tells "not read yet" from "reset". */
+export function useStoreReady(): boolean {
+  return useSyncExternalStore(subscribe, () => true, () => false);
 }
 
 export function getState(): StoredState | null { return read(); }
 
+/**
+ * Merges a patch into the state. After a reset there is no state yet, so the patch must carry
+ * profile and plan (onboarding does), and the log starts empty.
+ */
 export function setState(patch: Partial<AppState>) {
   const cur = read();
-  if (cur) write({ ...cur, ...patch });
+  write({ log: [], ...cur, ...patch } as StoredState);
 }
 
 /** Adds one log entry (id and date filled in if missing). Meal/activity/check-in screens call this. */
@@ -69,8 +83,24 @@ export function addEntry(entry: Omit<LogEntry, 'id' | 'date'> & { id?: string; d
   write({ ...cur, log: [...cur.log, full] });
 }
 
-/** Reload the seeded Maya demo. This also clears the End day ledger. */
-export function resetDemo() { write(makeSeed()); }
+/**
+ * Clears all stored app state: profile, plan, log, End day ledger, and the session's cached coach messages.
+ * Does not re-seed Maya. Writes JSON null rather than removing the key, because a missing key means "never set up".
+ */
+export function resetDemo() {
+  write(null);
+  clearCoachCache();
+}
+
+// Morning coach messages are cached per tab under 'coach:morning:' (see app/_home/coach.ts).
+function clearCoachCache() {
+  try {
+    for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
+      const k = window.sessionStorage.key(i);
+      if (k?.startsWith('coach:morning:')) window.sessionStorage.removeItem(k);
+    }
+  } catch { /* storage blocked: nothing was cached */ }
+}
 
 /**
  * End today, once. Scores today's entries with scoreDay and records the result in the ledger.

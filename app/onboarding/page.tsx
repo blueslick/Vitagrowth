@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { calcPlan, getQuests } from '@/lib/rules';
-import { setState, useAppState } from '@/lib/store';
+import { setState, useAppState, useStoreReady } from '@/lib/store';
 import type { Activity, Goal, Obstacle, Plan, Profile, Sex } from '@/lib/types';
 import { ChoiceGroup, PlanSummary, StepProgress, theme, type ChoiceOption } from '@/components';
 import { LIMITS, TOTAL_STEPS, draftFrom, firstError, toProfile, validateStep, type Draft } from './steps';
@@ -63,15 +63,16 @@ const input: CSSProperties = {
 };
 
 export default function OnboardingPage() {
-  const state = useAppState();
+  const ready = useStoreReady();
+  const state = useAppState();   // null after a reset: the form starts blank
   return (
     <main style={shell}>
-      {state ? <Wizard initial={state.profile} /> : <p className="caps">Loading</p>}
+      {ready ? <Wizard initial={state?.profile ?? null} /> : <p className="caps">Loading</p>}
     </main>
   );
 }
 
-function Wizard({ initial }: { initial: Profile }) {
+function Wizard({ initial }: { initial: Profile | null }) {
   const [draft, setDraft] = useState<Draft>(() => draftFrom(initial));
   const [step, setStep] = useState(1);
   const [error, setError] = useState<string | null>(null);
