@@ -8,7 +8,7 @@ import type { Portion } from '@/lib/prompts';
 import { todayStr } from '@/lib/dates';
 import { requestMealScan, type MealEstimate } from './meal-api';
 import { readPhoto, type PhotoData } from './photo';
-import { saveLogEntry, newEntryId } from './store';
+import { saveLogEntry, newEntryId, useRequireProfile } from './store';
 import { MAX_MACRO_G, MAX_MEAL_KCAL, MAX_NAME_LENGTH, parseWhole } from './limits';
 
 export type MealPhase = 'input' | 'loading' | 'estimate' | 'not_food' | 'manual';
@@ -26,6 +26,7 @@ const EMPTY_MANUAL: ManualDraft = { name: '', kcal: '' };
 
 export function useMealScan() {
   const router = useRouter();
+  useRequireProfile();
   const [phase, setPhase] = useState<MealPhase>('input');
   const [text, setText] = useState('');
   const [mode, setMode] = useState<ScanMode>('quick');

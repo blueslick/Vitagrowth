@@ -2,8 +2,10 @@
 // Progress screen (T35). Read-only: the personalised plan month by month, then the last seven days.
 // Every number is derived here from log entries. No writes, no Claude calls.
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { theme } from '@/components';
-import { entriesOn, useAppState } from '@/lib/store';
+import { entriesOn, useAppState, useStoreReady } from '@/lib/store';
 import { shiftDate, todayStr } from '@/lib/dates';
 import type { AppState, Checkin } from '@/lib/types';
 import MonthPlan from './MonthPlan';
@@ -177,7 +179,14 @@ function Week({ state }: { state: AppState }) {
 }
 
 export default function ProgressPage() {
+  const router = useRouter();
   const state = useAppState();
+  const ready = useStoreReady();
+
+  // No profile after a reset: send the user to onboarding. Shows Loading until then.
+  useEffect(() => {
+    if (ready && state === null) router.replace('/onboarding');
+  }, [ready, state, router]);
 
   return (
     <main data-wide className="grid content-start gap-4 px-4 py-5 lg:grid-cols-2 lg:gap-6" style={{ fontFamily: theme.font }}>
@@ -187,7 +196,7 @@ export default function ProgressPage() {
         </Link>
         <h1 style={{ margin: '12px 0 0', fontSize: 28, fontWeight: 800, color: theme.text }}>Progress</h1>
       </div>
-      {state === null ? <p style={{ color: theme.muted, margin: 0 }}>Loading...</p> : (
+      {!ready || state === null ? <p style={{ color: theme.muted, margin: 0 }}>Loading...</p> : (
         <>
           <MonthPlan state={state} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

@@ -4,10 +4,10 @@
 // quests and the coach message from it. Readiness and quests come from lib/rules.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { MoodPicker, Sprout, theme, readinessColor, readinessLabel } from '@/components';
 import { getQuests, getReadiness } from '@/lib/rules';
-import { addEntry, useAppState } from '@/lib/store';
+import { addEntry, useAppState, useStoreReady } from '@/lib/store';
 import type { Checkin, Energy } from '@/lib/types';
 
 type Mood = Checkin['mood'];
@@ -36,11 +36,17 @@ const stepBtn: CSSProperties = {
 export default function CheckinPage() {
   const router = useRouter();
   const state = useAppState();
+  const ready = useStoreReady();
   const [mood, setMood] = useState<Mood | undefined>();
   const [energy, setEnergy] = useState<Energy | undefined>();
   const [sleep, setSleep] = useState<number | null>(null);
 
-  if (!state) return <main style={{ padding: 16, color: theme.muted }}>Loading…</main>;
+  // No profile after a reset: a check-in would have nowhere to be saved, so go to onboarding.
+  useEffect(() => {
+    if (ready && state === null) router.replace('/onboarding');
+  }, [ready, state, router]);
+
+  if (!ready || !state) return <main style={{ padding: 16, color: theme.muted }}>Loading…</main>;
 
   const sleepHours = sleep ?? state.profile.usualSleepHours ?? 7;
   const checkin: Checkin | null = mood !== undefined && energy !== undefined ? { mood, energy, sleepHours } : null;

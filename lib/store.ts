@@ -75,12 +75,16 @@ export function setState(patch: Partial<AppState>) {
   write({ log: [], ...cur, ...patch } as StoredState);
 }
 
-/** Adds one log entry (id and date filled in if missing). Meal/activity/check-in screens call this. */
-export function addEntry(entry: Omit<LogEntry, 'id' | 'date'> & { id?: string; date?: string }) {
+/**
+ * Adds one log entry (id and date filled in if missing). Meal/activity/check-in screens call this.
+ * Returns false and writes nothing when there is no state (after a reset), so the caller can tell.
+ */
+export function addEntry(entry: Omit<LogEntry, 'id' | 'date'> & { id?: string; date?: string }): boolean {
   const cur = read();
-  if (!cur) return;
+  if (!cur) return false;
   const full = { ...entry, id: entry.id ?? `e-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date: entry.date ?? todayStr() } as LogEntry;
   write({ ...cur, log: [...cur.log, full] });
+  return true;
 }
 
 /**

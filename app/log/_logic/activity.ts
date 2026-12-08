@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ActivityLog } from '@/lib/types';
 import { todayStr } from '@/lib/dates';
-import { saveLogEntry, newEntryId } from './store';
+import { saveLogEntry, newEntryId, useRequireProfile } from './store';
 import { MAX_ACTIVITY_MINUTES, MIN_ACTIVITY_MINUTES, parseWhole } from './limits';
 
 export const ACTIVITY_KINDS: { value: ActivityLog['kind']; label: string }[] = [
@@ -24,6 +24,7 @@ export const ACTIVITY_EFFORTS: { value: ActivityLog['effort']; label: string }[]
 
 export function useActivityForm() {
   const router = useRouter();
+  useRequireProfile();
   const [kind, setKind] = useState<ActivityLog['kind']>('walk');
   const [minutes, setMinutes] = useState('30');
   const [effort, setEffort] = useState<ActivityLog['effort']>('medium');
