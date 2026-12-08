@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import InlineScript from './_nav/InlineScript';
 import NavBar from './_nav/NavBar';
+import SproutChat from './_chat/SproutChat';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
         </div>
         <NavBar />
+        <SproutChat />
       </body>
     </html>
   );
