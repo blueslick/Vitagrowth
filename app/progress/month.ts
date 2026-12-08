@@ -49,6 +49,18 @@ export function monthDays(state: AppState, month: number, today: string): PlanDa
   });
 }
 
+/** Whether plan week `week` (days 7w-6 to 7w) is complete: all seven days kept or logged. */
+export function weekComplete(state: AppState, week: number, today: string): boolean {
+  const first = (week - 1) * 7 + 1;
+  const last = week * 7;
+  // A week can straddle two plan months (days 29 to 35), so read every month it touches.
+  const inWeek: PlanDay[] = [];
+  for (let m = Math.floor((first - 1) / MONTH_DAYS); m <= Math.floor((last - 1) / MONTH_DAYS); m++) {
+    inWeek.push(...monthDays(state, m, today).filter((d) => d.day >= first && d.day <= last));
+  }
+  return inWeek.length === 7 && inWeek.every((d) => d.status === 'kept' || d.status === 'logged');
+}
+
 export interface MonthStats {
   kept: number;
   counted: number; // days that can be judged: past days, plus today once it counts
