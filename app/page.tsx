@@ -13,6 +13,7 @@ import { coachFallback } from '@/lib/prompts';
 import { todayStr } from '@/lib/dates';
 import type { Quest, Readiness } from '@/lib/types';
 import { askCoach, readCachedMorning, writeCachedMorning } from './_home/coach';
+import WeekStrip from './_home/WeekStrip';
 
 const PRE_CHECKIN = "Good morning. Start with a quick check-in and I'll set today's quests.";
 
@@ -83,16 +84,16 @@ export default function Home() {
     }).then((m) => { if (m) setEndMessage(today, m); });
   }
 
-  const dateLabel = new Date().toLocaleDateString('en-SG', { weekday: 'long', day: 'numeric', month: 'short' });
   const accent = readiness ? readinessColor[readiness] : theme.good;
 
   return (
     <main data-wide className="grid content-start gap-4 p-4 lg:grid-cols-2 lg:gap-6 lg:pt-10">
       <div className="grid content-start gap-4">
         <header>
-          <div className="caps">{dateLabel}</div>
           <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800 }}>Hi {state.profile.name}</h1>
         </header>
+
+        <WeekStrip state={state} today={today} />
 
         {/* Hero: how today looks, what the coach says, and the one main action. */}
         <section aria-label="Coach" style={{
