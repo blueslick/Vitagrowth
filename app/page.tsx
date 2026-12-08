@@ -102,6 +102,10 @@ export default function Home() {
     <main data-wide className="grid content-start gap-4 p-4 lg:grid-cols-2 lg:gap-6 lg:pt-10">
       <div className="grid content-start gap-4">
         <header>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+            <span aria-hidden="true" style={{ display: 'flex' }}><Sprout readiness="high" size={30} /></span>
+            <span style={{ fontSize: 18, fontWeight: 800, color: theme.good }}>Vitagrowth</span>
+          </div>
           <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800 }}>Hi {state.profile.name}</h1>
         </header>
 
