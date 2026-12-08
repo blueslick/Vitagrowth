@@ -21,6 +21,11 @@ export async function callClaude(opts: {
   // Sonnet 5.5 and Haiku 5.5 think by default, and thinking counts toward maxTokens.
   // Low effort keeps these short jobs fast and leaves room for the answer.
   effort?: 'low' | 'medium' | 'high';
+  // How long this call may run. Defaults to CLAUDE_TIMEOUT_MS.
+  timeoutMs?: number;
+  // On a safety refusal, let the API re-run the same request on a fallback model
+  // (server-side fallbacks, beta). Only the Sonnet 5.5 meal route turns this on.
+  refusalFallback?: boolean;
 }): Promise<string | null> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) {
@@ -28,22 +33,29 @@ export async function callClaude(opts: {
     return null;
   }
 
+  const headers: Record<string, string> = {
+    'x-api-key': key,
+    'anthropic-version': '2023-06-01',
+    'content-type': 'application/json',
+  };
+  const body: Record<string, unknown> = {
+    model: opts.model,
+    max_tokens: opts.maxTokens,
+    system: opts.system,
+    messages: [{ role: 'user', content: opts.content }],
+    output_config: { effort: opts.effort ?? 'low' },
+  };
+  if (opts.refusalFallback) {
+    headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+    body.fallbacks = 'default';
+  }
+
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
-      headers: {
-        'x-api-key': key,
-        'anthropic-version': '2023-06-01',
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: opts.model,
-        max_tokens: opts.maxTokens,
-        system: opts.system,
-        messages: [{ role: 'user', content: opts.content }],
-        output_config: { effort: opts.effort ?? 'low' },
-      }),
-      signal: AbortSignal.timeout(CLAUDE_TIMEOUT_MS),
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? CLAUDE_TIMEOUT_MS),
     });
     if (!res.ok) {
       console.error('Claude API error', res.status, await res.text().catch(() => ''));
@@ -56,12 +68,17 @@ export async function callClaude(opts: {
     if (data.stop_reason && data.stop_reason !== 'end_turn') {
       console.error('Claude stopped early:', data.stop_reason);
     }
-    const text = (data.content ?? [])
+    const blocks = data.content ?? [];
+    const text = blocks
       .filter((b) => b.type === 'text' && typeof b.text === 'string')
       .map((b) => b.text)
       .join('')
       .trim();
-    return text === '' ? null : text;
+    if (text === '') {
+      console.error('Claude reply had no text', data.stop_reason, blocks.map((b) => b.type));
+      return null;
+    }
+    return text;
   } catch (err) {
     console.error('Claude call failed', err instanceof Error ? err.name : err);
     return null;

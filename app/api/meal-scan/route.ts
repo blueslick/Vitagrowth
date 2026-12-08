@@ -6,11 +6,20 @@
 //      | { error: 'scan_failed' } -> screen shows the manual entry form
 // Claude only estimates; the user confirms or edits before anything is logged.
 import { callClaude, parseImage, type ContentBlock } from '../_lib/claude';
-import { MEAL_MODEL, MEAL_SCAN_SYSTEM, PORTIONS, parseMealReply } from '@/lib/prompts';
+import {
+  CLAUDE_TIMEOUT_MS,
+  MEAL_MODEL,
+  MEAL_SCAN_SYSTEM,
+  PORTIONS,
+  parseMealReply,
+} from '@/lib/prompts';
 
 // Vercel rejects request bodies over 4.5 MB, so the screen should shrink photos first.
 const MAX_IMAGE_CHARS = 4_000_000;
 const MAX_TEXT_CHARS = 500;
+// Failed replies came back in about 2 s, so a second try fits in the same budget.
+// Skip the retry when less than this is left.
+const MIN_RETRY_MS = 3000;
 
 const failed = () => Response.json({ error: 'scan_failed' });
 
@@ -47,14 +56,26 @@ export async function POST(req: Request) {
   else lines.push(`Meal description: ${text}`);
   content.push({ type: 'text', text: lines.join('\n') });
 
-  const reply = await callClaude({
-    model: MEAL_MODEL,
-    system: MEAL_SCAN_SYSTEM,
-    content,
-    maxTokens: 2000,
-  });
-  if (reply === null) return failed();
+  // Up to two tries inside one time budget. A try that errors or returns text that
+  // fails the checks is retried if there is time left; a timeout is not retried.
+  const deadline = Date.now() + CLAUDE_TIMEOUT_MS;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const timeoutMs = deadline - Date.now();
+    if (attempt === 2 && timeoutMs < MIN_RETRY_MS) break;
 
-  const result = parseMealReply(reply);
-  return result === null ? failed() : Response.json(result);
+    const reply = await callClaude({
+      model: MEAL_MODEL,
+      system: MEAL_SCAN_SYSTEM,
+      content,
+      maxTokens: 2000,
+      timeoutMs,
+      refusalFallback: true,
+    });
+    if (reply === null) continue;
+
+    const result = parseMealReply(reply);
+    if (result !== null) return Response.json(result);
+    console.error('Meal reply failed checks, attempt', attempt, reply.slice(0, 120));
+  }
+  return failed();
 }

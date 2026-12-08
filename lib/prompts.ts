@@ -37,23 +37,33 @@ export interface MealEstimate {
 
 export type MealScanResult = MealEstimate | { error: 'not_food' };
 
+// Finds the meal JSON object in a reply. It tries the span from the first '{' to the
+// last '}' first, then every other '{' ... '}' pair, so a stray brace in text before
+// or after the JSON does not fail an otherwise good reply.
+function findMealObject(reply: string): Record<string, unknown> | null {
+  const starts: number[] = [];
+  for (let i = reply.indexOf('{'); i !== -1; i = reply.indexOf('{', i + 1)) starts.push(i);
+  for (const start of starts) {
+    for (let end = reply.lastIndexOf('}'); end > start; end = reply.lastIndexOf('}', end - 1)) {
+      try {
+        const data: unknown = JSON.parse(reply.slice(start, end + 1));
+        if (typeof data === 'object' && data !== null && !Array.isArray(data) && 'is_food' in data) {
+          return data as Record<string, unknown>;
+        }
+      } catch {
+        // Not valid JSON between these braces; try a shorter span.
+      }
+    }
+  }
+  return null;
+}
+
 // Checks Claude's meal reply before the app trusts it.
 // Returns the estimate, { error: 'not_food' }, or null when the reply fails a check
 // (the screen then shows the manual entry form, which is the fallback).
 export function parseMealReply(reply: string): MealScanResult | null {
-  // Tolerate a stray code fence or text around the JSON object.
-  const start = reply.indexOf('{');
-  const end = reply.lastIndexOf('}');
-  if (start === -1 || end <= start) return null;
-
-  let data: unknown;
-  try {
-    data = JSON.parse(reply.slice(start, end + 1));
-  } catch {
-    return null;
-  }
-  if (typeof data !== 'object' || data === null) return null;
-  const d = data as Record<string, unknown>;
+  const d = findMealObject(reply);
+  if (d === null) return null;
 
   if (d.is_food === false) return { error: 'not_food' };
   if (d.is_food !== true) return null;
