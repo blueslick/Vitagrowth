@@ -18,7 +18,7 @@ Run on 2026-12-08 at `main` cbb118b by Claude for Abby (first run at 25c4f5b). `
 | 6 | Mood 4, energy ok, sleep 8 h | High readiness: 30 min, 3 meals, check-in | "Strong day" with those three quests (local) | Pass |
 | 7 | Low day: check-in, then a 10-minute walk | 40 XP, Move complete, day counts for streak | XP 440 → 450 → 480, Move 10/10 (local) | Pass |
 | 7, Home streak | Same run, then reload | 6, then 7, still 7 | 6 before and after check-in, 7 after walk, 7 after reload (local) | Pass |
-| 8 | Same meal scanned five times | Valid replies, kcal spread at most 15% | Text input only, see below | Pass for text; photo not run |
+| 8 | Same meal scanned five times | Valid replies, kcal spread at most 15% | Text input only, see below | Short description: pass. Long description: **fail**. Photo not run |
 | 9a | Picture of a keyboard | `not_food`, no meal logged | `{"error":"not_food"}`; meals 18 → 18 (live). The picture was a drawn keyboard, not a camera photo | Pass, with that limit |
 | 9b | No API key: meal photo, morning coach, End day | Manual form works, fallback coach messages shown | `GET /api/coach` returned `keyConfigured: false`. Manual form saved 600 kcal (meals 18 → 19). High-day morning and evening messages matched `COACH_FALLBACKS` (local) | Pass |
 
@@ -35,12 +35,25 @@ Spread = (highest − lowest) / mean. These figures come from the T22 run record
 
 A five-scan run on one real meal photo has not been done.
 
+### Long-description retest
+
+Run after the log was first pushed, because the T22 runs used only a short description. Live, `main` cbb118b plus the test log, 15 identical requests, Detailed with a regular portion. The text was: "a large plate of chicken rice with one roasted chicken thigh with the skin on, about one and a half cups of oily rice, sliced cucumber, two spoons of chilli sauce, a bowl of clear soup, a braised egg on the side and a glass of iced milo with condensed milk".
+
+| Batch | Replies in order (kcal) | Valid | Spread of valid replies |
+| --- | --- | --- | --- |
+| 1 | failed, 1180, 1150, 1250, 1130 | 4 of 5 | 10.2% |
+| 2 | failed, 1130, failed, 1130, failed, 1080, 1260, 1130, 1130, 1090 | 7 of 10 | 15.8% |
+| All | | 11 of 15 | 15.6% |
+
+Each failure was `{"error":"scan_failed"}` with HTTP 200, in under 2.5 s.
+
 ## Found for T27
 
-Open at cbb118b, 390 × 844:
+Open at cbb118b (screen issues seen at 390 × 844):
 
 | Issue | Steps | Actual | Owner |
 | --- | --- | --- | --- |
+| Long meal descriptions often fail | Send the long description above to `/api/meal-scan` | 4 of 15 returned `scan_failed`. Cause not known; check the Vercel function logs | Dan |
 | Reset demo cannot be tapped on a phone | Open Home, scroll to the bottom | The Sprout chat button covers it. Reachable at 1280 × 800 | Dan (chat), Keat (Home) |
 | End day is mostly covered until the chat tip is closed | Open Home, scroll to the bottom | The "Chat to your personal AI coach" tip covers the middle and right. Closing it with × frees the button | Dan |
 
@@ -57,4 +70,4 @@ Fixed: at 25c4f5b, `/progress` stayed on "Loading" after a reset, and a meal sav
 | Change made | bca42ce: meal cap 300 → 2,000 and low effort |
 | Retest | T22: 10 of 10 live runs returned valid results. Spread 3.2% Quick, 1.6% Detailed, against a 15% limit |
 
-If asked: the 10 retest runs used one short meal description, not the longer ones that had failed.
+**Say this with it:** the fix is confirmed only for a short description. A later retest with a long one failed 4 of 15 times, so long descriptions are still an open bug. The app then offers manual entry. Do not say the problem is fully fixed.
