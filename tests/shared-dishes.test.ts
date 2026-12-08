@@ -10,6 +10,7 @@ import {
   stepPortion,
   totalsFor,
 } from "../app/log/_logic/shared-dishes.ts";
+import { parseDishesReply } from "../lib/prompts.ts";
 
 const dish = (kcal: number, name = "Dish") => ({
   name, kcal, protein_g: Math.round(kcal / 20), carbs_g: Math.round(kcal / 10), fat_g: Math.round(kcal / 30),
@@ -121,4 +122,44 @@ test("buildMealName is cut to the meal name limit", () => {
   const name = buildMealName(long, [0.25, 0.25, 0.25]);
   assert.ok(name.length <= 80 && name.length >= 78, `length ${name.length}`);
   assert.ok(name.endsWith("…"));
+});
+
+// ---- parseDishesReply (the strict check on Claude's dishes reply) ----
+const okDish = { name: " Steamed fish ", kcal: 312.4, protein_g: 40, carbs_g: 2, fat_g: 15, confidence: "high" };
+const reply = (o: unknown) => JSON.stringify(o);
+
+test("parseDishesReply accepts a good reply and rounds and trims it", () => {
+  const r = parseDishesReply(reply({ is_food: true, people: 4, dishes: [okDish] }));
+  assert.deepEqual(r, {
+    dishes: [{ name: "Steamed fish", kcal: 312, protein_g: 40, carbs_g: 2, fat_g: 15, confidence: "high" }],
+    people: 4,
+  });
+});
+
+test("parseDishesReply reads a reply with text and stray braces around the JSON", () => {
+  const r = parseDishesReply(`Here {you go}: ${reply({ is_food: true, people: null, dishes: [okDish] })} done {`);
+  assert.ok(r && "dishes" in r && r.dishes.length === 1 && r.people === null);
+});
+
+test("parseDishesReply handles not_food and rejects replies that fail a check", () => {
+  assert.deepEqual(parseDishesReply(reply({ is_food: false })), { error: "not_food" });
+  assert.equal(parseDishesReply("not json"), null);
+  assert.equal(parseDishesReply(reply({ is_food: true, people: 2, dishes: [] })), null);
+  assert.equal(parseDishesReply(reply({ is_food: true, people: 2 })), null);
+  assert.equal(parseDishesReply(reply({ is_food: true, dishes: [{ ...okDish, kcal: 2500 }] })), null);
+  assert.equal(parseDishesReply(reply({ is_food: true, dishes: [{ ...okDish, kcal: -1 }] })), null);
+  assert.equal(parseDishesReply(reply({ is_food: true, dishes: [{ ...okDish, name: " " }] })), null);
+  // One bad dish rejects the whole reply.
+  assert.equal(parseDishesReply(reply({ is_food: true, dishes: [okDish, { ...okDish, fat_g: "x" }] })), null);
+  // More than 8 dishes is rejected.
+  assert.equal(parseDishesReply(reply({ is_food: true, dishes: Array(9).fill(okDish) })), null);
+});
+
+test("parseDishesReply drops a bad headcount and defaults a bad confidence", () => {
+  for (const people of [0, 21, 2.5, "4", null]) {
+    const r = parseDishesReply(reply({ is_food: true, people, dishes: [{ ...okDish, confidence: "sure" }] }));
+    assert.ok(r && "dishes" in r);
+    assert.equal(r.people, null);
+    assert.equal(r.dishes[0].confidence, "low");
+  }
 });

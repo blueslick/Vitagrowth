@@ -129,3 +129,78 @@ export function parseCoachReply(reply: string): string | null {
   if (text === '' || text.length > 400) return null;
   return text;
 }
+
+// ---- Shared dishes (T41) -----------------------------------------------------------
+// Used by app/api/meal-dishes. Claude lists the dishes and estimates each WHOLE dish.
+// The portion for the user is worked out by code (app/log/_logic/shared-dishes.ts).
+export const MAX_SHARED_DISHES = 8;
+
+export const MEAL_DISHES_SYSTEM = `You list the dishes on a table where several people share food, from one to four photos and an optional note.
+Reply with JSON only, no other text, in exactly this shape:
+{"is_food": true, "people": 4, "dishes": [{"name": "short dish name", "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0, "confidence": "low|medium|high"}]}
+Rules:
+- List each distinct dish once, at most ${MAX_SHARED_DISHES} dishes. If the same dish is in more than one photo, list it once. Merge tiny sides into one dish.
+- Estimate the WHOLE dish as served on the table, not one person's share.
+- Individual bowls of rice or noodles count as one dish: add them up and name it like "Steamed rice (4 bowls)".
+- "people" is how many people are eating, taken from the note first, otherwise from what you can see. Use null if neither tells you. Never guess a number.
+- If the user gives dishes, amounts, people or cooking details in the note, use them over what the photos suggest, and include hidden calories they mention (oil, sauces).
+- Round kcal to the nearest 10 and grams to the nearest whole number.
+- For each dish, kcal must be within 10% of 4*protein_g + 4*carbs_g + 9*fat_g.
+- If the photos or note are not food or drink, reply {"is_food": false}.
+- Never add advice or comments.`;
+
+export interface SharedDishEstimate {
+  name: string;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  confidence: 'low' | 'medium' | 'high';
+}
+
+export type DishesScanResult =
+  | { dishes: SharedDishEstimate[]; people: number | null }
+  | { error: 'not_food' };
+
+// Checks Claude's dishes reply before the app trusts it. Returns the dishes, { error: 'not_food' },
+// or null when anything fails a check (the route retries once, then the screen offers manual entry).
+// One bad dish rejects the whole reply, so a half-read table is never shown as complete.
+export function parseDishesReply(reply: string): DishesScanResult | null {
+  const d = findMealObject(reply);
+  if (d === null) return null;
+
+  if (d.is_food === false) return { error: 'not_food' };
+  if (d.is_food !== true) return null;
+
+  if (!Array.isArray(d.dishes) || d.dishes.length < 1 || d.dishes.length > MAX_SHARED_DISHES) return null;
+
+  const dishes: SharedDishEstimate[] = [];
+  for (const raw of d.dishes as unknown[]) {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+    const x = raw as Record<string, unknown>;
+    const numbers = [x.kcal, x.protein_g, x.carbs_g, x.fat_g];
+    if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) return null;
+    if ((x.kcal as number) >= 2500) return null;
+    if ((x.protein_g as number) > 500 || (x.carbs_g as number) > 500 || (x.fat_g as number) > 500) return null;
+    if (typeof x.name !== 'string' || x.name.trim() === '') return null;
+    dishes.push({
+      name: x.name.trim().slice(0, 60),
+      kcal: Math.round(x.kcal as number),
+      protein_g: Math.round(x.protein_g as number),
+      carbs_g: Math.round(x.carbs_g as number),
+      fat_g: Math.round(x.fat_g as number),
+      confidence:
+        x.confidence === 'low' || x.confidence === 'medium' || x.confidence === 'high'
+          ? x.confidence
+          : 'low',
+    });
+  }
+
+  // A headcount that is not a whole number from 1 to 20 is dropped; the screen then uses its default.
+  const people =
+    typeof d.people === 'number' && Number.isInteger(d.people) && d.people >= 1 && d.people <= 20
+      ? d.people
+      : null;
+
+  return { dishes, people };
+}
