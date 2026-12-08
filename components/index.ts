@@ -11,3 +11,4 @@ export { default as PlanSummary } from './PlanSummary';
 export type { ChoiceOption } from './ChoiceGroup';
 export { theme, palette, readinessColor, readinessLabel } from './theme';
 export type { Readiness } from './theme';
+export { default as useCountUp } from './useCountUp';

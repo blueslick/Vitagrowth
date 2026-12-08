@@ -1,4 +1,6 @@
+'use client';
 import { theme } from './theme';
+import useCountUp from './useCountUp';
 
 type Props = { streak: number; xp: number; level: number; sleepHours?: number };
 
@@ -27,15 +29,16 @@ function Stat({ icon, color, label, value }: { icon: string; color: string; labe
 
 export default function StreakBar({ streak, xp, level, sleepHours }: Props) {
   const xpInLevel = xp % 100;
+  const xpShown = Math.round(useCountUp(xp));
   return (
     <div style={{ background: theme.card, borderRadius: theme.radius, padding: '14px 12px' }}>
       <div style={{ display: 'flex', gap: 6 }}>
         <Stat icon={ICONS.streak} color={theme.hot} label="Streak" value={`${streak} days`} />
-        <Stat icon={ICONS.level} color={theme.good} label={`Level ${level}`} value={`${xp} XP`} />
+        <Stat icon={ICONS.level} color={theme.good} label={`Level ${level}`} value={`${xpShown} XP`} />
         {sleepHours !== undefined && <Stat icon={ICONS.sleep} color={theme.info} label="Sleep" value={`${sleepHours}h`} />}
       </div>
       <div style={{ height: 6, background: theme.line, borderRadius: 6, marginTop: 12 }} role="img" aria-label={`${xpInLevel} of 100 XP to next level`}>
-        <div style={{ width: `${xpInLevel}%`, height: '100%', background: theme.good, borderRadius: 6 }} />
+        <div className="q-bar-fill" style={{ width: `${xpInLevel}%`, height: '100%', background: theme.good, borderRadius: 6 }} />
       </div>
     </div>
   );
