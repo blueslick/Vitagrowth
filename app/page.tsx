@@ -40,10 +40,8 @@ export default function Home() {
   // Morning coach message: stored fallback first, then one call per date + readiness (cached for the tab session).
   const [morning, setMorning] = useState<{ key: string; text: string } | null>(null);
   useEffect(() => {
-    if (!readiness) return;
+    if (!readiness || readCachedMorning(today, readiness)) return;   // cached: shown during render
     const key = `${today}:${readiness}`;
-    const cached = readCachedMorning(today, readiness);
-    if (cached) { setMorning({ key, text: cached }); return; }
     const cur = getState();
     if (!cur) return;
     let live = true;
@@ -68,7 +66,9 @@ export default function Home() {
   const ended = dayEndOn(state, today);
 
   const coachText = readiness
-    ? (morning?.key === `${today}:${readiness}` ? morning.text : coachFallback('morning', readiness))
+    ? (morning?.key === `${today}:${readiness}`
+        ? morning.text
+        : readCachedMorning(today, readiness) ?? coachFallback('morning', readiness))
     : PRE_CHECKIN;
 
   // End day: records the result once for today, then asks the coach for the evening wrap.
