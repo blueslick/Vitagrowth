@@ -1,6 +1,5 @@
-// Calls POST /api/meal-scan (Workspace A / Dan). Until that route is on main,
-// USE_LOCAL_STUB stays true and requests are answered by the stub below.
-// To switch: set USE_LOCAL_STUB = false. Nothing else changes.
+// Calls POST /api/meal-scan (T06, Dan). The route is on main, so the real call is used.
+// Set USE_LOCAL_STUB = true to test the screens offline; the stub below has the same reply shape.
 import type { Meal } from '@/lib/types';
 
 export type MealEstimate = Pick<Meal, 'name' | 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g'> & {
@@ -9,7 +8,7 @@ export type MealEstimate = Pick<Meal, 'name' | 'kcal' | 'protein_g' | 'carbs_g' 
 export type MealScanReply = MealEstimate | { error: 'not_food' } | { error: 'manual' };
 export interface MealScanInput { imageBase64?: string; text?: string }
 
-const USE_LOCAL_STUB = true;
+const USE_LOCAL_STUB = false;
 
 export async function requestMealScan(input: MealScanInput): Promise<MealScanReply> {
   if (USE_LOCAL_STUB) return stubMealScan(input);
