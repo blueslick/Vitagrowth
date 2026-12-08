@@ -10,6 +10,9 @@ export const COACH_MODEL = 'claude-haiku-5-5';
 
 // Every Claude call gives up after this and returns the stored fallback.
 export const CLAUDE_TIMEOUT_MS = 8000;
+// The meal scan returns ingredients and full-meal numbers too (T39, T40), which takes
+// Sonnet longer than 8 s on a photo, so it gets its own budget (retry included).
+export const MEAL_SCAN_TIMEOUT_MS = 25000;
 
 // ---- Meal scan -----------------------------------------------------------------
 export type Portion = 'small' | 'regular' | 'large';
