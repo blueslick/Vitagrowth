@@ -1,6 +1,7 @@
 'use client';
 
-// T31 (Dan): floating Sprout button on every screen that opens a chat with the coach.
+// T31 (Dan): Sprout button at the top right of every screen that opens a chat with the coach.
+// It sits in the page's header space and scrolls with it, so it never covers buttons further down.
 // Talks to POST /api/chat. Reads today's readiness, quests and calories from the store
 // so Sprout can quote the app's own numbers; Claude never sets them.
 import { useEffect, useRef, useState } from 'react';
@@ -19,9 +20,6 @@ const STARTERS = ["I'm too tired to work out", 'What should I eat for dinner?', 
 // The tip shows at most once per browser session and hides itself after TIP_MS (× closes it sooner).
 const TIP_KEY = 'sprout-tip-shown';
 const TIP_MS = 4000;
-// Room the chat adds at the end of the page, so the last content can scroll above the floating button.
-// The button's top edge sits 148px above the screen bottom (plus safe area); the page already has pb-24.
-const PAGE_SPACE = 'calc(72px + env(safe-area-inset-bottom))';
 
 export default function SproutChat() {
   const path = usePathname();
@@ -113,12 +111,24 @@ export default function SproutChat() {
       {!open && (
         // Lines up with the page column: 430px on phones, 560px from the md breakpoint.
         <div
-          className="fixed z-40 flex items-end gap-2 right-[max(16px,calc((100vw-430px)/2+16px))] md:right-[max(16px,calc((100vw-560px)/2+16px))] lg:right-[max(24px,calc((100vw-920px)/2))]"
-          style={{ bottom: 'calc(84px + env(safe-area-inset-bottom))' }}
+          className="absolute z-40 flex flex-col items-end gap-2 right-[max(16px,calc((100vw-430px)/2+16px))] md:right-[max(16px,calc((100vw-560px)/2+16px))] lg:right-[max(8px,calc((100vw-920px)/2-56px))]"
+          style={{ top: 'calc(14px + env(safe-area-inset-top))' }}
         >
+          <button
+            type="button"
+            aria-label="Chat with Sprout, your AI coach"
+            onClick={openChat}
+            className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--card)] transition-transform active:scale-95"
+            style={{ boxShadow: 'var(--shadow)' }}
+          >
+            <Sprout readiness={readiness ?? 'medium'} size={40} />
+            <span className="absolute -right-0.5 -top-0.5 rounded-full bg-[var(--good)] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[var(--on-good)]">
+              AI
+            </span>
+          </button>
           {state && tipOn && (
             <div
-              className="relative mb-3 flex max-w-[210px] items-start gap-2 rounded-[18px] rounded-br-[6px] border border-[var(--line)] bg-[var(--card)] py-2.5 pl-3.5 pr-2"
+              className="relative flex max-w-[210px] items-start gap-2 rounded-[18px] rounded-tr-[6px] border border-[var(--line)] bg-[var(--card)] py-2.5 pl-3.5 pr-2"
               style={{ boxShadow: 'var(--shadow)' }}
             >
               <button type="button" onClick={openChat} className="text-left">
@@ -137,23 +147,8 @@ export default function SproutChat() {
               </button>
             </div>
           )}
-          <button
-            type="button"
-            aria-label="Chat with Sprout, your AI coach"
-            onClick={openChat}
-            className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--card)] transition-transform active:scale-95"
-            style={{ boxShadow: 'var(--shadow)' }}
-          >
-            <Sprout readiness={readiness ?? 'medium'} size={46} />
-            <span className="absolute -right-0.5 -top-0.5 rounded-full bg-[var(--good)] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[var(--on-good)]">
-              AI
-            </span>
-          </button>
         </div>
       )}
-
-      {/* In-flow space after the page content (this sits after it in the body). */}
-      <div aria-hidden="true" data-sprout-space style={{ height: PAGE_SPACE }} />
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30" onClick={() => setOpen(false)}>
