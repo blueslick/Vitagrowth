@@ -43,6 +43,9 @@ Lives in the coach bubble and on the plan screen.
 | `MoodPicker` | `value?, onChange` | Check-in |
 | `CoachBubble` | `message, readiness?, streak?, loading?` | Home |
 | `Sprout` | `readiness?, streak?, size?` | Coach bubble, plan screen |
+| `ChoiceGroup` | `name, options, value, onChange, columns?` | Onboarding questions |
+| `StepProgress` | `step, total` | Onboarding |
+| `PlanSummary` | `plan, quests` | Onboarding, Your plan screen |
 
 Import: `import { ScoreRing, QuestCard } from '@/components';`
 Components take props and render. No store or API calls.
