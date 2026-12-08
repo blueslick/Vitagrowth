@@ -161,3 +161,21 @@ test("invite codes are six characters, easy to read out, and validated", () => {
   assert.equal(isValidCode("SJI1K7"), false);     // I and 1 are not used
   assert.equal(isValidCode("SHORT"), false);
 });
+
+test("each day is judged by the plan as it stood that day (adaptive move target)", () => {
+  // Medium day, 20 min walk, 3 meals, check-in. Move base raised to 30 from Tuesday, so Tuesday's walk falls short.
+  const day = (date: string): LogEntry[] => [
+    { id: `${date}-c`, date, type: "checkin", data: { mood: 3, energy: "ok", sleepHours: 7 } },
+    { id: `${date}-a`, date, type: "activity", data: { kind: "walk", minutes: 20, effort: "easy" } },
+    ...[0, 1, 2].map((i) => ({
+      id: `${date}-m${i}`, date, type: "meal" as const,
+      data: { name: "Meal", kcal: 400, protein_g: 20, carbs_g: 50, fat_g: 15, source: "manual" as const, edited: false },
+    })),
+  ];
+  const s = {
+    log: [...day(MON), ...day(TUE)],
+    plan: { ...plan, moveBaseMinutes: 30 },
+    planChanges: [{ date: TUE, field: "moveBaseMinutes" as const, from: 20, to: 30, reason: "test" }],
+  };
+  assert.equal(weeklyPlanScore(s, TUE), 83);   // Monday 3 of 3, Tuesday 2 of 3
+});

@@ -7,7 +7,7 @@ import type { AppState, Squad } from '@/lib/types';
 
 export default function SquadCard({ squad, state, youName, streak, today }: {
   squad: Squad;
-  state: Pick<AppState, 'log' | 'plan'>;
+  state: Pick<AppState, 'log' | 'plan' | 'planChanges'>;
   youName: string;
   streak: number;
   today: string;

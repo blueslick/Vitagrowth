@@ -13,6 +13,7 @@ import type { AppState, Squad, SquadFriend } from '../types';
 import { getQuests } from './quests.ts';
 import { getReadiness } from './readiness.ts';
 import { scoreDay } from './score.ts';
+import { planOn } from './adapt.ts';
 import { shiftDate } from '../dates.ts';
 
 /** Monday to Sunday of the week that contains `date` (YYYY-MM-DD). */
@@ -23,21 +24,26 @@ export function weekDates(date: string): string[] {
   return Array.from({ length: 7 }, (_, i) => shiftDate(monday, i));
 }
 
-/** Quests completed on one date, scored against that day's quests (readiness from its last check-in, else medium). */
-function questsDoneOn(state: Pick<AppState, 'log' | 'plan'>, date: string): number {
+type ScoreState = Pick<AppState, 'log' | 'plan' | 'planChanges'>;
+
+/**
+ * Quests completed on one date, scored against that day's quests: readiness from its last check-in (else medium)
+ * and the plan as it stood on that date (T42 adaptive changes), the same as Home.
+ */
+function questsDoneOn(state: ScoreState, date: string): number {
   const entries = state.log.filter((e) => e.date === date);
   let readiness: ReturnType<typeof getReadiness> = 'medium';
   for (const e of entries) {
     if (e.type === 'checkin') readiness = getReadiness(e.data);
   }
-  return scoreDay(entries, getQuests(readiness, state.plan)).questsDone.length;
+  return scoreDay(entries, getQuests(readiness, planOn(state.plan, state.planChanges, date))).questsDone.length;
 }
 
 /**
  * Weekly plan score for the week containing `asOf`, counting Monday up to and including `asOf`.
  * Pass last Sunday as `asOf` to get a full past week. Whole percent, 0 to 100.
  */
-export function weeklyPlanScore(state: Pick<AppState, 'log' | 'plan'>, asOf: string): number {
+export function weeklyPlanScore(state: ScoreState, asOf: string): number {
   const counted = weekDates(asOf).filter((d) => d <= asOf);
   const questsPerDay = getQuests('medium', state.plan).length;
   const done = counted.reduce((sum, d) => sum + questsDoneOn(state, d), 0);
@@ -69,7 +75,7 @@ export interface BoardRow extends RankInput {
 export function squadBoard(opts: {
   youName: string;
   streak: number;          // your current streak (getProgress), used as the tie-break
-  state: Pick<AppState, 'log' | 'plan'>;
+  state: ScoreState;
   friends: SquadFriend[];
   asOf: string;            // today, YYYY-MM-DD
 }): BoardRow[] {

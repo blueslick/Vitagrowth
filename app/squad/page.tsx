@@ -167,7 +167,7 @@ function InSquad({ squad, youName, streak, state, today }: {
   squad: Squad;
   youName: string;
   streak: number;
-  state: Pick<AppState, 'log' | 'plan'>;
+  state: Pick<AppState, 'log' | 'plan' | 'planChanges'>;
   today: string;
 }) {
   const [copied, setCopied] = useState(false);
