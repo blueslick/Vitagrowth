@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { calcPlan, getQuests } from '@/lib/rules';
+import { calcPlan, expectedKgLost, getQuests } from '@/lib/rules';
 import { loadDemo, setState, useAppState, useStoreReady } from '@/lib/store';
 import type { Activity, Goal, Obstacle, Plan, Profile, Sex } from '@/lib/types';
 import { ChoiceGroup, PlanSummary, StepProgress, theme, type ChoiceOption } from '@/components';
@@ -82,6 +82,7 @@ function Wizard({ initial, demo }: { initial: Profile | null; demo: boolean }) {
   const [step, setStep] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [kgLost, setKgLost] = useState(0);
 
   const useDemo = () => {
     loadDemo();
@@ -112,12 +113,13 @@ function Wizard({ initial, demo }: { initial: Profile | null; demo: boolean }) {
     const next = calcPlan(profile);
     setState({ profile, plan: next }); // keeps the existing log
     setPlan(next);
+    setKgLost(expectedKgLost(profile, next));
   };
 
   if (plan) {
     return (
       <>
-        <PlanSummary plan={plan} quests={getQuests('medium', plan)} />
+        <PlanSummary plan={plan} quests={getQuests('medium', plan)} kgLost={kgLost} />
         <Link
           href="/"
           className="btn-primary"

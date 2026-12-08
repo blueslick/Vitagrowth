@@ -44,7 +44,7 @@ Lives in the coach bubble and on the plan screen.
 | `Sprout` | `readiness?, streak?, size?` | Coach bubble, plan screen |
 | `ChoiceGroup` | `name, options, value, onChange, columns?` | Onboarding questions |
 | `StepProgress` | `step, total` | Onboarding |
-| `PlanSummary` | `plan, quests` | Onboarding, Your plan screen |
+| `PlanSummary` | `plan, quests, kgLost` | Onboarding, Your plan screen (`kgLost` from `expectedKgLost` in lib/rules) |
 
 Import: `import { ScoreRing, QuestCard } from '@/components';`
 Components take props and render. No store or API calls.

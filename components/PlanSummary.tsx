@@ -4,7 +4,7 @@ import QuestCard from './QuestCard';
 import { theme } from './theme';
 import type { Plan, Quest } from '../lib/types';
 
-type Props = { plan: Plan; quests: Quest[] };
+type Props = { plan: Plan; quests: Quest[]; kgLost: number };
 
 const MODE: Record<Plan['mode'], { label: string; hint: string }> = {
   deficit: { label: 'Calorie deficit', hint: 'A daily calorie target to lose weight' },
@@ -17,10 +17,10 @@ const chip: CSSProperties = {
 };
 
 // The "Your plan" screen body. Shows the numbers the code computed; renders only.
-export default function PlanSummary({ plan, quests }: Props) {
+export default function PlanSummary({ plan, quests, kgLost }: Props) {
   const mode = MODE[plan.mode];
-  // Expected change in deficit mode: 500 kcal a day x days / 7700 kcal per kg (spec, Logic rules).
-  const kgChange = plan.mode === 'deficit' ? Math.round(((500 * plan.days) / 7700) * 10) / 10 : null;
+  // kgLost comes from lib/rules expectedKgLost (the plan's real deficit, floor included); shown in deficit mode only.
+  const kgChange = plan.mode === 'deficit' ? kgLost : null;
   return (
     <section style={{ display: 'grid', gap: 16 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
