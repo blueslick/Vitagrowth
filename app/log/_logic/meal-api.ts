@@ -1,12 +1,13 @@
 // Calls POST /api/meal-scan (T06, Dan). The route is on main, so the real call is used.
 // Set USE_LOCAL_STUB = true to test the screens offline; the stub below has the same reply shape.
 import type { Meal } from '@/lib/types';
+import type { Portion } from '@/lib/prompts';
 
 export type MealEstimate = Pick<Meal, 'name' | 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g'> & {
   confidence?: 'low' | 'medium' | 'high';
 };
 export type MealScanReply = MealEstimate | { error: 'not_food' } | { error: 'manual' };
-export interface MealScanInput { imageBase64?: string; text?: string }
+export interface MealScanInput { imageBase64?: string; text?: string; portion?: Portion }
 
 const USE_LOCAL_STUB = false;
 

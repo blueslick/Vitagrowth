@@ -3,6 +3,7 @@
 // Markup only. All state, API calls and store writes live in app/log/_logic/meal-scan.ts.
 import Link from 'next/link';
 import { useMealScan, type EstimateField } from '../_logic/meal-scan';
+import { PORTIONS } from '@/lib/prompts';
 
 const MACRO_FIELDS: { key: EstimateField; label: string }[] = [
   { key: 'protein_g', label: 'Protein (g)' },
@@ -23,6 +24,27 @@ export default function MealScanPage() {
 
       {(m.phase === 'input' || m.phase === 'loading') && (
         <section className="flex flex-col gap-3">
+          <div role="group" aria-label="Scan type" className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              aria-pressed={m.mode === 'quick'}
+              disabled={busy}
+              onClick={() => m.setMode('quick')}
+              className={`rounded border px-4 py-2 disabled:opacity-40 ${m.mode === 'quick' ? 'bg-black text-white' : ''}`}
+            >
+              Quick
+            </button>
+            <button
+              type="button"
+              aria-pressed={m.mode === 'detailed'}
+              disabled={busy}
+              onClick={() => m.setMode('detailed')}
+              className={`rounded border px-4 py-2 disabled:opacity-40 ${m.mode === 'detailed' ? 'bg-black text-white' : ''}`}
+            >
+              Detailed
+            </button>
+          </div>
+
           <label className="flex flex-col gap-1">
             <span>Photo</span>
             <input
@@ -43,13 +65,34 @@ export default function MealScanPage() {
           )}
           {m.photoError && <p role="alert">{m.photoError}</p>}
 
+          {m.mode === 'detailed' && (
+            <div className="flex flex-col gap-1">
+              <span>Portion</span>
+              <div className="grid grid-cols-3 gap-2">
+                {PORTIONS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={m.portion === p}
+                    disabled={busy}
+                    onClick={() => m.setPortion(p)}
+                    className={`rounded border px-2 py-2 disabled:opacity-40 ${m.portion === p ? 'bg-black text-white' : ''}`}
+                  >
+                    {p.charAt(0).toUpperCase() + p.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <label className="flex flex-col gap-1">
-            <span>Or describe it</span>
+            <span>{m.mode === 'detailed' ? "What's in it?" : 'Or describe it'}</span>
             <textarea
               className="rounded border p-2"
               rows={3}
               value={m.text}
               disabled={busy}
+              placeholder={m.mode === 'detailed' ? 'e.g. 1 cup rice, fried chicken thigh, cooked in oil, iced milo' : undefined}
               onChange={(e) => m.setText(e.target.value)}
             />
           </label>

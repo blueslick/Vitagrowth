@@ -12,11 +12,15 @@ export const COACH_MODEL = 'claude-haiku-5-5';
 export const CLAUDE_TIMEOUT_MS = 8000;
 
 // ---- Meal scan -----------------------------------------------------------------
+export type Portion = 'small' | 'regular' | 'large';
+export const PORTIONS: readonly Portion[] = ['small', 'regular', 'large'];
+
 export const MEAL_SCAN_SYSTEM = `You estimate the nutrition of one meal from a photo or a short text description.
 Reply with JSON only, no other text, in exactly this shape:
 {"is_food": true, "name": "short dish name", "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0, "confidence": "low|medium|high"}
 Rules:
 - Estimate the whole portion shown, as one typical serving unless the photo clearly shows more.
+- If the user gives a portion size, ingredients, amounts or cooking method, use them over what the photo suggests, and include hidden calories they mention (oil, sauces, drinks).
 - Round kcal to the nearest 10 and grams to the nearest whole number.
 - kcal must be within 10% of 4*protein_g + 4*carbs_g + 9*fat_g.
 - If the image or text is not food or drink, reply {"is_food": false}.

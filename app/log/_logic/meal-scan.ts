@@ -4,6 +4,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { Meal } from '@/lib/types';
+import type { Portion } from '@/lib/prompts';
 import { todayStr } from '@/lib/dates';
 import { requestMealScan, type MealEstimate } from './meal-api';
 import { readPhoto, type PhotoData } from './photo';
@@ -13,6 +14,7 @@ import { MAX_MACRO_G, MAX_MEAL_KCAL, MAX_NAME_LENGTH, parseWhole } from './limit
 export type MealPhase = 'input' | 'loading' | 'estimate' | 'not_food' | 'manual';
 export type EstimateField = 'name' | 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g';
 export type ManualField = 'name' | 'kcal';
+export type ScanMode = 'quick' | 'detailed';
 
 // Editable copy of the estimate; numbers are strings while the user types.
 export interface EstimateDraft {
@@ -26,6 +28,8 @@ export function useMealScan() {
   const router = useRouter();
   const [phase, setPhase] = useState<MealPhase>('input');
   const [text, setText] = useState('');
+  const [mode, setMode] = useState<ScanMode>('quick');
+  const [portion, setPortion] = useState<Portion>('regular');
   const [photo, setPhoto] = useState<PhotoData | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<MealEstimate | null>(null);
@@ -62,6 +66,8 @@ export function useMealScan() {
       const reply = await requestMealScan({
         imageBase64: photo?.imageBase64,
         text: text.trim() || undefined,
+        // Portion only goes out in detailed mode; quick mode stays as it was.
+        ...(mode === 'detailed' ? { portion } : {}),
       });
       if ('error' in reply && reply.error === 'not_food') {
         setPhase('not_food');
@@ -159,9 +165,9 @@ export function useMealScan() {
 
   return {
     // view state
-    phase, text, photo, photoError, draft, manual, notice, saving, canEstimate,
+    phase, text, mode, portion, photo, photoError, draft, manual, notice, saving, canEstimate,
     // actions
-    setText, choosePhoto, removePhoto, submitEstimate,
+    setText, setMode, setPortion, choosePhoto, removePhoto, submitEstimate,
     updateDraft, confirmEstimate,
     updateManual, confirmManual,
     tryAgain,

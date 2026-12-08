@@ -22,7 +22,7 @@ They are markup only: change classNames, layout and wording, and swap in your co
 | Calorie ring | `app/log/meal/page.tsx`, the line marked `SHAURYA SWAP` in the estimate card | Keep the kcal input (the estimate is editable); show the ring beside it with the same value. |
 | Streak bar, quest card, mood picker, coach bubble | Not on these screens | They belong on Home and the check-in screen. |
 
-The Type and Effort rows on the activity form are plain choice buttons. Restyle them as chips if you have a chip style; they're not a mood picker.
+The Type and Effort rows on the activity form are plain choice buttons. Restyle them as chips if you have a chip style; they're not a mood picker. The meal screen's Quick/Detailed toggle and Portion chips are plain `aria-pressed` buttons too, so they can be restyled as chips.
 
 ## Check before pushing
 
