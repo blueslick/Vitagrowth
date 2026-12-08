@@ -159,7 +159,7 @@ export default function Home() {
 
       {ended && (
         <section aria-label="Evening wrap" style={{ background: theme.card, borderRadius: theme.radius, padding: '12px 14px', display: 'grid', gap: 4 }}>
-          <div className="caps">Evening wrap · +{ended.xp} XP · {ended.streak}-day streak</div>
+          <div className="caps">Evening wrap · {ended.xp} XP earned today · {ended.streak}-day streak</div>
           <div style={{ lineHeight: 1.5 }}>{ended.message}</div>
         </section>
       )}
