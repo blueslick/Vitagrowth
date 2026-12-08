@@ -71,3 +71,24 @@ Fixed: at 25c4f5b, `/progress` stayed on "Loading" after a reset, and a meal sav
 | Retest | T22: 10 of 10 live runs returned valid results. Spread 3.2% Quick, 1.6% Detailed, against a 15% limit |
 
 **Say this with it:** the fix is confirmed only for a short description. A later retest with a long one failed 4 of 15 times, so long descriptions are still an open bug. The app then offers manual entry. Do not say the problem is fully fixed.
+
+### Long-description retest after the T06 fix
+
+Live, `main` 570f926 (T06: retry once, refusal fallback, tolerant JSON). Same long text and `portion: regular` as above. Requests were sent one at a time with a short pause between them.
+
+Before the fix, the same long text was sent 20 more times on `main` 443c193 (same day, same method):
+
+| Run set | Valid | Failed | Failure timing | Valid kcal range | Spread |
+| --- | --- | --- | --- | --- | --- |
+| Before fix, 20 runs | 19 of 20 | 1 (run 11) | 2.0 s (valid replies 1.1–1.6 s) | 1050–1250 | 17.1% |
+
+The single failure came back in 2.0 s, well under the 8 s timeout and far too fast for the 2,000-token cap to be the cause. The response body was `{"error":"scan_failed"}` with HTTP 200. The Vercel logs were not checked, so the exact path is unknown (API error, refusal, or a reply the parser rejected). The fix adds a retry and logs the path.
+
+| Run set | Valid | Failed | Valid kcal range | Mean | Spread |
+| --- | --- | --- | --- | --- | --- |
+| After fix, long, 10 runs | 10 of 10 | 0 | 1110–1260 | 1182 | 12.7% |
+| After fix, short "a plate of chicken rice with cucumber", 5 runs | 5 of 5 | 0 | 610–620 | 618 | 1.6% |
+
+Totals for the long description since the bug was first reported: 5 failures in 35 runs (4 of 15 at cbb118b, 1 of 20 at 443c193). After the fix: 0 of 10.
+
+**What this does and does not show:** 10 clean runs is a small sample. A failure rate near 1 in 20 would give no failures in 10 runs about 60% of the time, so this does not prove the fix. The spread also moved: the 19 valid replies before the fix spread 17.1%, which is over the 15% limit. The 10 after the fix spread 12.7%, but that is too few runs to call it fixed. The spread is not fixed by this change. `temperature` cannot be lowered on Sonnet 5.5 (non-default values are rejected), so the next step is a larger run at a higher effort setting, measured before it is adopted.
