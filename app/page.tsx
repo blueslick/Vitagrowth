@@ -1,69 +1,145 @@
-import Image from "next/image";
+'use client';
+// Home screen (Track B, Keat). Reads the store, calls rules and the coach route.
+// Visual components from components/* (Shaurya) replace the inline bits as they land.
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { resetDemo, useAppState, getProgress, questsOn, readinessOn } from '@/lib/store';
+import { todayStr } from '@/lib/dates';
+import type { Readiness } from '@/lib/types';
+
+const FALLBACK: Record<string, string> = {
+  high: "You're well rested today. Start with your 30 minutes while the energy is there.",
+  medium: 'A steady day. Log your first meal and take the session at an easy pace.',
+  low: 'Rough night, so today is lighter. A 10-minute walk still counts and keeps your streak.',
+  evening: 'You showed up today, and that is what builds the habit. Check in again tomorrow morning.',
+};
+
+async function askCoach(body: object, fallback: string): Promise<string> {
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 8000);
+    const res = await fetch('/api/coach', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body), signal: ctl.signal,
+    });
+    clearTimeout(t);
+    if (!res.ok) return fallback;
+    const j = await res.json();
+    return typeof j.message === 'string' && j.message ? j.message : fallback;
+  } catch { return fallback; }
+}
+
+const card: React.CSSProperties = { background: '#151a20', borderRadius: 16, padding: 16 };
+const btn: React.CSSProperties = { flex: 1, textAlign: 'center', padding: '12px 8px', borderRadius: 12, background: '#2ee59d', color: '#000', fontWeight: 700, fontSize: 14 };
 
 export default function Home() {
+  const state = useAppState();
+  const [coach, setCoach] = useState<string>('');
+  const [evening, setEvening] = useState<string>('');
+
+  const today = todayStr();
+  const readiness: Readiness | null = state ? readinessOn(state, today) : null;
+  const checkinCount = state ? state.log.filter((e) => e.date === today && e.type === 'checkin').length : 0;
+
+  useEffect(() => {
+    if (!state) return;
+    const r = readiness ?? 'medium';
+    setCoach(readiness ? FALLBACK[r] : 'Good morning. Start with a quick check-in and I will set today\'s quests.');
+    if (!readiness) return;
+    let live = true;
+    askCoach({
+      mode: 'morning', profile: state.profile, readiness: r,
+      quests: questsOn(state, today), recentLog: state.log.slice(-30),
+    }, FALLBACK[r]).then((m) => { if (live) setCoach(m); });
+    return () => { live = false; };
+    // re-ask only when the check-in changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readiness, checkinCount, !!state]);
+
+  if (!state) return <main style={{ padding: 20, color: '#8b97a5' }}>Loading…</main>;
+
+  const p = getProgress(state);
+  const quests = questsOn(state, today);
+  const target = state.plan.calorieTarget;
+  const pct = Math.min(1, p.kcalToday / target);
+  const R = 46, C = 2 * Math.PI * R;
+  const xpInLevel = p.xp % 100;
+
+  async function endDay() {
+    if (!state) return;
+    const msg = await askCoach({
+      mode: 'evening', profile: state.profile, readiness: readiness ?? 'medium',
+      quests, recentLog: state.log.slice(-30),
+    }, FALLBACK.evening);
+    setEvening(msg);
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main style={{ padding: 16, display: 'grid', gap: 12 }}>
+      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <div style={{ fontSize: 13, color: '#8b97a5' }}>Hi {state.profile.name}</div>
+          <div style={{ fontSize: 22, fontWeight: 800 }}>🔥 {p.streak}-day streak</div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div style={{ textAlign: 'right' }}>
+          <div style={{ fontSize: 13, color: '#8b97a5' }}>Level {p.level}</div>
+          <div style={{ fontWeight: 700 }}>{p.xp} XP</div>
         </div>
-      </main>
-    </div>
+      </header>
+      <div style={{ height: 8, background: '#232a33', borderRadius: 9 }}>
+        <div style={{ width: `${xpInLevel}%`, height: '100%', background: '#2ee59d', borderRadius: 9 }} />
+      </div>
+
+      <section style={card} aria-label="Coach">
+        <div style={{ fontSize: 11, color: '#8b97a5', marginBottom: 4 }}>
+          COACH{readiness ? ` · ${readiness.toUpperCase()} READINESS` : ''}
+        </div>
+        <div>{coach}</div>
+      </section>
+
+      <section style={{ display: 'grid', gap: 8 }} aria-label="Quests">
+        {quests.map((q) => {
+          const done = p.questsDone.includes(q.id);
+          return (
+            <div key={q.id} style={{ ...card, display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: done ? 0.6 : 1 }}>
+              <div>
+                <div style={{ fontWeight: 700 }}>{q.title}</div>
+                <div style={{ fontSize: 12, color: '#8b97a5' }}>{q.id.toUpperCase()}{q.needsBreathing ? ' · includes breathing' : ''}</div>
+              </div>
+              <div style={{ fontSize: 22 }}>{done ? '✅' : '⬜'}</div>
+            </div>
+          );
+        })}
+      </section>
+
+      <section style={{ ...card, display: 'flex', alignItems: 'center', gap: 16 }} aria-label="Calories">
+        <svg width="110" height="110" viewBox="0 0 110 110" role="img" aria-label={`${p.kcalToday} of ${target} calories`}>
+          <circle cx="55" cy="55" r={R} fill="none" stroke="#232a33" strokeWidth="10" />
+          <circle cx="55" cy="55" r={R} fill="none" stroke="#2ee59d" strokeWidth="10" strokeLinecap="round"
+            strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 55 55)" />
+          <text x="55" y="53" textAnchor="middle" fill="#eef2f6" fontSize="20" fontWeight="800">{p.kcalToday}</text>
+          <text x="55" y="70" textAnchor="middle" fill="#8b97a5" fontSize="10">kcal</text>
+        </svg>
+        <div>
+          <div style={{ fontWeight: 700 }}>Target {target} kcal</div>
+          <div style={{ fontSize: 12, color: '#8b97a5' }}>Logged today. Estimates only, not medical advice.</div>
+        </div>
+      </section>
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Link href="/checkin" style={btn}>Check in</Link>
+        <Link href="/log/meal" style={btn}>Log meal</Link>
+        <Link href="/log/activity" style={btn}>Log activity</Link>
+      </div>
+
+      <button onClick={endDay} style={{ ...btn, flex: 'none', border: 0, cursor: 'pointer', background: '#232a33', color: '#eef2f6' }}>
+        End day
+      </button>
+      {evening && <section style={card} aria-label="Evening wrap">{evening}</section>}
+
+      <button onClick={resetDemo} style={{ background: 'none', border: 0, color: '#8b97a5', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>
+        Reset demo
+      </button>
+    </main>
   );
 }
