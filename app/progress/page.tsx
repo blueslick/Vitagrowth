@@ -1,11 +1,12 @@
 'use client';
-// Progress screen (T35, whoever is free). Read-only: the last seven days from the store.
+// Progress screen (T35). Read-only: the personalised plan month by month, then the last seven days.
 // Every number is derived here from log entries. No writes, no Claude calls.
 import Link from 'next/link';
 import { theme } from '@/components';
 import { entriesOn, useAppState } from '@/lib/store';
 import { shiftDate, todayStr } from '@/lib/dates';
 import type { AppState, Checkin } from '@/lib/types';
+import MonthPlan from './MonthPlan';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MOOD_NAMES = ['', 'Awful', 'Low', 'Okay', 'Good', 'Great'];
@@ -179,15 +180,22 @@ export default function ProgressPage() {
   const state = useAppState();
 
   return (
-    <main style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '20px 16px', fontFamily: theme.font }}>
-      <Link href="/" style={{ fontSize: 14, color: theme.muted, alignSelf: 'flex-start' }}>
-        &larr; Back to Home
-      </Link>
-      <div>
-        <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, color: theme.text }}>Progress</h1>
-        <p style={{ margin: '4px 0 0', fontSize: 14, color: theme.muted }}>Last seven days, ending today</p>
+    <main data-wide className="grid content-start gap-4 px-4 py-5 lg:grid-cols-2 lg:gap-6" style={{ fontFamily: theme.font }}>
+      <div className="lg:col-span-2">
+        <Link href="/" style={{ fontSize: 14, color: theme.muted }}>
+          &larr; Back to Home
+        </Link>
+        <h1 style={{ margin: '12px 0 0', fontSize: 28, fontWeight: 800, color: theme.text }}>Progress</h1>
       </div>
-      {state === null ? <p style={{ color: theme.muted, margin: 0 }}>Loading...</p> : <Week state={state} />}
+      {state === null ? <p style={{ color: theme.muted, margin: 0 }}>Loading...</p> : (
+        <>
+          <MonthPlan state={state} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Last seven days</h2>
+            <Week state={state} />
+          </div>
+        </>
+      )}
     </main>
   );
 }
