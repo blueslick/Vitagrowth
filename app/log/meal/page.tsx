@@ -4,7 +4,8 @@
 import Link from 'next/link';
 import { useMealScan, type EstimateField } from '../_logic/meal-scan';
 import { PORTIONS } from '@/lib/prompts';
-import { useAppState } from '@/lib/store';
+import { entriesOn, useAppState } from '@/lib/store';
+import { todayStr } from '@/lib/dates';
 import CalorieRing from '@/components/CalorieRing';
 
 const MACRO_FIELDS: { key: EstimateField; label: string }[] = [
@@ -34,6 +35,11 @@ export default function MealScanPage() {
   const appState = useAppState();
   const dailyTarget = appState?.plan.calorieTarget ?? 0;
   const kcalNow = Number(m.draft.kcal) || 0;
+  // The ring shows the day as it will be after this meal: already eaten today + this estimate.
+  const kcalEarlier = appState
+    ? entriesOn(appState, todayStr()).reduce((s, e) => (e.type === 'meal' ? s + e.data.kcal : s), 0)
+    : 0;
+  const kcalAfter = kcalEarlier + kcalNow;
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col gap-5 p-4 text-sm">
@@ -156,15 +162,21 @@ export default function MealScanPage() {
           </label>
 
           <div className="flex items-end gap-3">
-            {appState && <CalorieRing eaten={kcalNow} target={dailyTarget} size={112} />}
+            {appState && <CalorieRing eaten={kcalAfter} target={dailyTarget} size={112} />}
             <label className={`${label} flex-1`}>
-              <span className={caps}>Calories (kcal)</span>
+              <span className={caps}>This meal (kcal)</span>
               <input
                 className={input}
                 inputMode="numeric"
                 value={m.draft.kcal}
                 onChange={(e) => m.updateDraft('kcal', e.target.value)}
               />
+              {appState && (
+                <span className="text-xs text-[var(--muted)]">
+                  {kcalEarlier.toLocaleString()} earlier today + this meal
+                  {kcalAfter > dailyTarget ? ` · ${(kcalAfter - dailyTarget).toLocaleString()} over target` : ''}
+                </span>
+              )}
             </label>
           </div>
 
