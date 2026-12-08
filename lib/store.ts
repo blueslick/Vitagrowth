@@ -96,6 +96,12 @@ export function resetDemo() {
   clearCoachCache();
 }
 
+/** Loads the seeded Maya demo (six past days, streak, XP, plan): exactly what a first visit gets. Clears the coach cache like resetDemo. */
+export function loadDemo() {
+  write(makeSeed());
+  clearCoachCache();
+}
+
 // Morning coach messages are cached per tab under 'coach:morning:' (see app/_home/coach.ts).
 function clearCoachCache() {
   try {

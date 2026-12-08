@@ -2,9 +2,10 @@
 // Onboarding (T23, Shaurya): six questions, one per step, then the Your plan screen.
 // Pre-fills from the saved profile. Numbers come from calcPlan; this page only collects answers.
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { calcPlan, getQuests } from '@/lib/rules';
-import { setState, useAppState, useStoreReady } from '@/lib/store';
+import { loadDemo, setState, useAppState, useStoreReady } from '@/lib/store';
 import type { Activity, Goal, Obstacle, Plan, Profile, Sex } from '@/lib/types';
 import { ChoiceGroup, PlanSummary, StepProgress, theme, type ChoiceOption } from '@/components';
 import Brand from '@/components/Brand';
@@ -69,16 +70,23 @@ export default function OnboardingPage() {
   return (
     <main style={shell}>
       <Brand />
-      {ready ? <Wizard initial={state?.profile ?? null} /> : <p className="caps">Loading</p>}
+      {ready ? <Wizard initial={state?.profile ?? null} demo={state === null} /> : <p className="caps">Loading</p>}
     </main>
   );
 }
 
-function Wizard({ initial }: { initial: Profile | null }) {
+// demo: true only when there is no profile (after a reset), so the demo offer never replaces a saved user.
+function Wizard({ initial, demo }: { initial: Profile | null; demo: boolean }) {
+  const router = useRouter();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(initial));
   const [step, setStep] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
+
+  const useDemo = () => {
+    loadDemo();
+    router.replace('/');
+  };
 
   const update: Update = (key, value) => {
     setDraft((d) => ({ ...d, [key]: value }));
@@ -146,6 +154,15 @@ function Wizard({ initial }: { initial: Profile | null }) {
           {step === TOTAL_STEPS ? 'See my plan' : 'Next'}
         </button>
       </div>
+
+      {demo && step === 1 && (
+        <div style={{ display: 'grid', gap: 6, justifyItems: 'center' }}>
+          <button type="button" className="btn-secondary" style={{ width: '100%' }} onClick={useDemo}>
+            Use demo profile (Maya)
+          </button>
+          <p style={{ margin: 0, fontSize: 13, color: theme.muted }}>Pre-filled with a week of history</p>
+        </div>
+      )}
     </form>
   );
 }
