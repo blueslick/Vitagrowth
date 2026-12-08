@@ -63,3 +63,21 @@ export interface AppState {
   log: LogEntry[];
   planChanges?: PlanChange[];        // T42: history of adaptive changes, oldest first
 }
+
+// Squad (T47). Private and opt-in. Squads only see a weekly plan score and a streak, never calories, mood or weight.
+// Friends are simulated for the hackathon: their numbers are stored here, fixed.
+export interface SquadFriend {
+  name: string;
+  initial: string;          // avatar letter
+  colour: string;           // avatar background
+  weeklyScore: number;      // this week, whole percent 0 to 100
+  streak: number;
+  lastWeekScore: number;    // last week, whole percent 0 to 100
+}
+
+export interface Squad {
+  name: string;
+  code: string;             // invite code, six characters
+  joinedAt: string;         // ISO time
+  friends: SquadFriend[];
+}

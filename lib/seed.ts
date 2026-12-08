@@ -1,7 +1,23 @@
 // Seeded demo user (Track B, Keat). Maya, six past days, today empty.
 // Dates are generated relative to today. Say on stage that this history is seeded.
-import type { AppState, LogEntry, Meal } from './types';
+import type { AppState, LogEntry, Meal, Squad } from './types';
 import { shiftDate, todayStr } from './dates';
+
+// Maya's squad (T47): Maya plus four fixed, simulated friends. Maya's own weekly score is computed live
+// from her log. On the seeded history with today not yet logged she scores 50% to 76% (Tuesday to Sunday),
+// so she sits 3rd of 5: below Jun (top) and Priya, above Sam and Ren (barely started). On a Monday
+// before she logs anything she is 0% and drops to 5th.
+const MAYA_SQUAD: Squad = {
+  name: 'My Squad',
+  code: 'SJ2K7P',
+  joinedAt: '2026-11-01T09:00:00.000Z',
+  friends: [
+    { name: 'Jun', initial: 'J', colour: '#3A6F92', weeklyScore: 97, streak: 21, lastWeekScore: 94 },
+    { name: 'Priya', initial: 'P', colour: '#AD5A3E', weeklyScore: 88, streak: 9, lastWeekScore: 81 },
+    { name: 'Sam', initial: 'S', colour: '#9C6D0F', weeklyScore: 41, streak: 4, lastWeekScore: 52 },
+    { name: 'Ren', initial: 'R', colour: '#7B5EA7', weeklyScore: 9, streak: 1, lastWeekScore: 14 },
+  ],
+};
 
 const MEALS: Meal[][] = [
   [
@@ -31,7 +47,7 @@ const DAYS = [
   { mood: 3, energy: 'ok', sleep: 7, activity: { kind: 'cycle', minutes: 30, effort: 'easy' } },
 ] as const;
 
-export function makeSeed(): AppState {
+export function makeSeed(): AppState & { squad: Squad } {
   const today = todayStr();
   const log: LogEntry[] = [];
   DAYS.forEach((d, i) => {
@@ -54,5 +70,6 @@ export function makeSeed(): AppState {
       startDate: shiftDate(today, -6), days: 30,
     },
     log,
+    squad: MAYA_SQUAD,
   };
 }

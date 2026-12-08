@@ -14,6 +14,7 @@ import { todayStr } from '@/lib/dates';
 import type { Quest, Readiness } from '@/lib/types';
 import { askCoach, readCachedMorning, writeCachedMorning } from './_home/coach';
 import WeekStrip from './_home/WeekStrip';
+import SquadCard from './_home/SquadCard';
 import Brand from '@/components/Brand';
 import BannerArt from '@/app/_profile/BannerArt';
 import { equippedBanner } from '@/lib/rules/rewards';
@@ -143,6 +144,10 @@ export default function Home() {
         <Link href="/profile" aria-label={`Level ${p.level}, ${p.xp} XP. Open your profile`} style={{ display: 'block', borderRadius: 20 }}>
           <StreakBar streak={p.streak} xp={p.xp} level={p.level} sleepHours={prog.sleepHours ?? undefined} />
         </Link>
+
+        {state.squad && (
+          <SquadCard squad={state.squad} state={state} youName={state.profile.name} streak={p.streak} today={today} />
+        )}
       </div>
 
       <div className="grid content-start gap-4">

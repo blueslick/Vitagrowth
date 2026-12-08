@@ -2,10 +2,11 @@
 // Screens call useAppState() / addEntry() / resetDemo(). Components never touch this.
 'use client';
 import { useSyncExternalStore } from 'react';
-import type { AppState, LogEntry, PlanChange } from './types';
+import type { AppState, LogEntry, PlanChange, Squad } from './types';
 import { makeSeed } from './seed';
 import { shiftDate, todayStr } from './dates';
 import { adaptPlan, describeChange, getQuests, getReadiness, planOn, scoreDay } from './rules';
+import { isValidCode, makeSquad, newSquadCode, normaliseCode, squadNameFor } from './rules/leaderboard';
 import type { Quest, Readiness } from './types';
 
 const KEY = 'fitness-coach-v1';
@@ -22,8 +23,11 @@ export interface DayEnd {
   message: string;     // evening wrap text (fallback until the coach replies)
 }
 
-/** The stored object: the contract AppState plus the End day ledger (Home only) and the equipped profile banner (T37). */
-export type StoredState = AppState & { ended?: Record<string, DayEnd>; banner?: string };
+/**
+ * The stored object: the contract AppState plus the End day ledger (Home only), the equipped profile banner (T37)
+ * and the squad (T47). squad is optional so data saved before squads existed still loads: missing and null both mean no squad.
+ */
+export type StoredState = AppState & { ended?: Record<string, DayEnd>; banner?: string; squad?: Squad | null };
 
 // Three cases for the storage key:
 //   missing  = never set up: seed Maya (the stage demo starts here)
@@ -102,6 +106,34 @@ export function resetDemo() {
 export function loadDemo() {
   write(makeSeed());
   clearCoachCache();
+}
+
+// ---- squad (T47): private, opt-in. Friends are simulated (see lib/rules/leaderboard.ts). ----
+
+/** Creates a squad with a new invite code and simulated friends. Returns false with no profile or a blank name. */
+export function createSquad(name: string): boolean {
+  const cur = read();
+  const clean = name.trim().slice(0, 30);
+  if (!cur || !clean) return false;
+  const code = newSquadCode();
+  write({ ...cur, squad: makeSquad(clean, code, new Date().toISOString()) });
+  return true;
+}
+
+/** Joins a squad by invite code (simulated: any valid code gets a squad with fixed friends). False if the code is malformed. */
+export function joinSquad(code: string): boolean {
+  const cur = read();
+  if (!cur || !isValidCode(code)) return false;
+  const c = normaliseCode(code);
+  write({ ...cur, squad: makeSquad(squadNameFor(c), c, new Date().toISOString()) });
+  return true;
+}
+
+/** Leaves the current squad. Nothing is kept for it. */
+export function leaveSquad(): void {
+  const cur = read();
+  if (!cur) return;
+  write({ ...cur, squad: null });
 }
 
 // Morning coach messages are cached per tab under 'coach:morning:' (see app/_home/coach.ts).

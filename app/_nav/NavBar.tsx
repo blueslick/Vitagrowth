@@ -11,6 +11,7 @@ const NAV = [
   { href: '/log/meal', label: 'Meal', icon: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-4 5-4 9h4' },
   { href: '/log/activity', label: 'Activity', icon: 'M3 12h4l3-8 4 16 3-8h4' },
   { href: '/progress', label: 'Progress', icon: 'M5 20v-7M12 20V4M19 20v-11' },
+  { href: '/squad', label: 'Squad', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.13M16 3.13a4 4 0 0 1 0 7.75' },
   { href: '/profile', label: 'Profile', icon: 'M12 12.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0' },
 ];
 
