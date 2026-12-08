@@ -71,6 +71,10 @@ export function parseMealReply(reply: string): MealScanResult | null {
   const numbers = [d.kcal, d.protein_g, d.carbs_g, d.fat_g];
   if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) return null;
   if ((d.kcal as number) >= 2500) return null;
+  // The macros must roughly add up to the calories (4 kcal/g protein and carbs, 9 fat).
+  // The prompt asks for 10%; this allows 30% (at least 50 kcal) and catches broken replies.
+  const [kcal, protein, carbs, fat] = numbers as number[];
+  if (Math.abs(4 * protein + 4 * carbs + 9 * fat - kcal) > Math.max(50, 0.3 * kcal)) return null;
   if (typeof d.name !== 'string' || d.name.trim() === '') return null;
 
   const confidence =
