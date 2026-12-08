@@ -4,7 +4,7 @@ import NavBar from './_nav/NavBar';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Daily Coach',
+  title: 'Vitagrowth',
   description: 'One coach for food, movement, sleep and mood that adapts to how you feel today.',
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
