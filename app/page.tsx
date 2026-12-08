@@ -81,6 +81,7 @@ export default function Home() {
   // End day: records the result once for today, then asks the coach for the evening wrap.
   // The record is written first, so a double tap or reload cannot score the day twice.
   function onEndDay() {
+    if (!readiness) return;   // no check-in today yet: the button is disabled, this is a guard
     const rec = endToday(coachFallback('evening', 'medium'));
     if (!rec) return;   // already ended today
     const cur = getState();
@@ -159,17 +160,23 @@ export default function Home() {
         </div>
       </section>
 
-      <button
-        type="button"
-        onClick={onEndDay}
-        disabled={!!ended}
-        style={{
-          ...linkBtn(false), flex: 'none', cursor: ended ? 'default' : 'pointer', fontFamily: 'inherit',
-          opacity: ended ? 0.6 : 1,
-        }}
-      >
-        {ended ? 'Day ended' : 'End day'}
-      </button>
+      {/* End day needs today's check-in: without it the day cannot be scored, so the button waits. */}
+      <div style={{ display: 'grid', gap: 6 }}>
+        <button
+          type="button"
+          onClick={onEndDay}
+          disabled={!!ended || !readiness}
+          style={{
+            ...linkBtn(false), flex: 'none', cursor: ended || !readiness ? 'default' : 'pointer', fontFamily: 'inherit',
+            opacity: ended || !readiness ? 0.6 : 1,
+          }}
+        >
+          {ended ? 'Day ended' : 'End day'}
+        </button>
+        {!ended && !readiness && (
+          <span style={{ fontSize: 12, color: theme.muted }}>Check in first</span>
+        )}
+      </div>
 
       {ended && (
         <section aria-label="Evening wrap" style={{ background: theme.card, borderRadius: theme.radius, padding: '12px 14px', display: 'grid', gap: 4 }}>
