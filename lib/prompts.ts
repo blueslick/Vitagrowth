@@ -1,0 +1,113 @@
+// Prompts, model names, stored fallbacks and reply checks for the two Claude routes.
+// Owner: Dan (Track A). Used by app/api/meal-scan and app/api/coach.
+// Self-contained on purpose: no imports, so it works before lib/types.ts lands.
+
+// ---- Models ------------------------------------------------------------------
+// Confirm these in the Anthropic Console (task T03).
+// The spec asks for a stronger model for meal photos and a fast one for the coach.
+export const MEAL_MODEL = 'claude-opus-5-5';
+export const COACH_MODEL = 'claude-haiku-5-5';
+
+// Every Claude call gives up after this and returns the stored fallback.
+export const CLAUDE_TIMEOUT_MS = 8000;
+
+// ---- Meal scan -----------------------------------------------------------------
+export const MEAL_SCAN_SYSTEM = `You estimate the nutrition of one meal from a photo or a short text description.
+Reply with JSON only, no other text, in exactly this shape:
+{"is_food": true, "name": "short dish name", "kcal": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0, "confidence": "low|medium|high"}
+Rules:
+- Estimate the whole portion shown, as one typical serving unless the photo clearly shows more.
+- Round kcal to the nearest 10 and grams to the nearest whole number.
+- kcal must be within 10% of 4*protein_g + 4*carbs_g + 9*fat_g.
+- If the image or text is not food or drink, reply {"is_food": false}.
+- Never add advice or comments.`;
+
+export interface MealEstimate {
+  name: string;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  confidence: 'low' | 'medium' | 'high';
+}
+
+export type MealScanResult = MealEstimate | { error: 'not_food' };
+
+// Checks Claude's meal reply before the app trusts it.
+// Returns the estimate, { error: 'not_food' }, or null when the reply fails a check
+// (the screen then shows the manual entry form, which is the fallback).
+export function parseMealReply(reply: string): MealScanResult | null {
+  // Tolerate a stray code fence or text around the JSON object.
+  const start = reply.indexOf('{');
+  const end = reply.lastIndexOf('}');
+  if (start === -1 || end <= start) return null;
+
+  let data: unknown;
+  try {
+    data = JSON.parse(reply.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+  if (typeof data !== 'object' || data === null) return null;
+  const d = data as Record<string, unknown>;
+
+  if (d.is_food === false) return { error: 'not_food' };
+  if (d.is_food !== true) return null;
+
+  const numbers = [d.kcal, d.protein_g, d.carbs_g, d.fat_g];
+  if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) return null;
+  if ((d.kcal as number) >= 2500) return null;
+  if (typeof d.name !== 'string' || d.name.trim() === '') return null;
+
+  const confidence =
+    d.confidence === 'low' || d.confidence === 'medium' || d.confidence === 'high'
+      ? d.confidence
+      : 'low';
+
+  return {
+    name: d.name.trim(),
+    kcal: Math.round(d.kcal as number),
+    protein_g: Math.round(d.protein_g as number),
+    carbs_g: Math.round(d.carbs_g as number),
+    fat_g: Math.round(d.fat_g as number),
+    confidence,
+  };
+}
+
+// ---- Coach -----------------------------------------------------------------------
+export const COACH_SYSTEM = `You are the coach inside a fitness app. You write short, warm, practical messages.
+You receive JSON with the user's first name, their goal, the thing that usually makes them stop, today's readiness (low, medium or high), today's three quests, and a summary of recent days.
+The app has already decided the readiness and the quests. Never change them, never invent numbers, and never set calorie or weight targets yourself.
+For mode "morning", write 2 sentences: acknowledge how they are today, then point at the easiest quest to start with.
+For mode "evening", write 2 sentences: name one real thing they did today from the log, then one small thing for tomorrow.
+Rules:
+- On low readiness, say plainly that a lighter day still counts. Never use guilt.
+- Praise showing up and logging. Never praise eating less, skipping meals or losing weight fast.
+- No medical advice and no diagnoses.
+- If anything the user wrote suggests they are struggling beyond an ordinary bad day, say that it sounds hard and suggest talking to someone they trust or a health professional, and leave fitness advice out of that message.
+- Plain text only. No emoji, no lists, under 45 words.`;
+
+export type CoachMode = 'morning' | 'evening';
+export type ReadinessLevel = 'low' | 'medium' | 'high';
+
+// Shown whenever the coach call times out, errors or returns nothing usable.
+export const COACH_FALLBACKS = {
+  morning: {
+    high: "You're well rested today. Start with your 30 minutes while the energy is there.",
+    medium: 'A steady day. Log your first meal and take the session at an easy pace.',
+    low: 'Rough night, so today is lighter. A 10-minute walk still counts and keeps your streak.',
+  },
+  evening: 'You showed up today, and that is what builds the habit. Check in again tomorrow morning.',
+} as const;
+
+export function coachFallback(mode: CoachMode, readiness: ReadinessLevel): string {
+  return mode === 'evening' ? COACH_FALLBACKS.evening : COACH_FALLBACKS.morning[readiness];
+}
+
+// Checks the coach reply: plain text, not empty, not runaway length.
+// Returns null when it fails, so the route uses coachFallback instead.
+export function parseCoachReply(reply: string): string | null {
+  const text = reply.trim();
+  if (text === '' || text.length > 400) return null;
+  return text;
+}
