@@ -422,10 +422,10 @@ export default function SeveralThingsPage() {
               }}
             >
               <span className={caps}>Add something else</span>
-              <div className="flex gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
                 <input
                   aria-label="Item name"
-                  className={`${field} min-w-0 flex-1`}
+                  className={`${field} min-w-0`}
                   value={s.manual.name}
                   placeholder="Name"
                   disabled={s.saving}
@@ -433,7 +433,7 @@ export default function SeveralThingsPage() {
                 />
                 <input
                   aria-label="Calories for the new item"
-                  className={`${field} w-24 shrink-0`}
+                  className={`${field} min-w-0`}
                   inputMode="numeric"
                   value={s.manual.kcal}
                   placeholder="kcal"
