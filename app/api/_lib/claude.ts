@@ -20,7 +20,10 @@ export async function callClaude(opts: {
   maxTokens: number;
 }): Promise<string | null> {
   const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return null;
+  if (!key) {
+    console.error('ANTHROPIC_API_KEY is not set; using the stored fallback');
+    return null;
+  }
 
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {

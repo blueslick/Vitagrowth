@@ -59,6 +59,11 @@ function summarise(log: LogEntry[], today: string) {
   };
 }
 
+// GET /api/coach: setup check. Says whether the key is configured, never the key itself.
+export function GET() {
+  return Response.json({ keyConfigured: Boolean(process.env.ANTHROPIC_API_KEY) });
+}
+
 export async function POST(req: Request) {
   let body: CoachBody;
   try {
