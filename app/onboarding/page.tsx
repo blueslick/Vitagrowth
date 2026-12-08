@@ -7,6 +7,7 @@ import { calcPlan, getQuests } from '@/lib/rules';
 import { setState, useAppState, useStoreReady } from '@/lib/store';
 import type { Activity, Goal, Obstacle, Plan, Profile, Sex } from '@/lib/types';
 import { ChoiceGroup, PlanSummary, StepProgress, theme, type ChoiceOption } from '@/components';
+import Brand from '@/components/Brand';
 import { LIMITS, TOTAL_STEPS, draftFrom, firstError, toProfile, validateStep, type Draft } from './steps';
 
 const TITLES: Record<number, string> = {
@@ -67,6 +68,7 @@ export default function OnboardingPage() {
   const state = useAppState();   // null after a reset: the form starts blank
   return (
     <main style={shell}>
+      <Brand />
       {ready ? <Wizard initial={state?.profile ?? null} /> : <p className="caps">Loading</p>}
     </main>
   );
