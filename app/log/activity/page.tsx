@@ -2,7 +2,8 @@
 
 // Markup only. All state and store writes live in app/log/_logic/activity.ts.
 import Link from 'next/link';
-import { ACTIVITY_EFFORTS, ACTIVITY_KINDS, useActivityForm } from '../_logic/activity';
+import { ACTIVITY_EFFORTS, ACTIVITY_KINDS, SPORT_OPTIONS, SPORT_OTHER, useActivityForm } from '../_logic/activity';
+import { MAX_SPORT_LENGTH } from '../_logic/limits';
 
 // Styling only. Colours come from the theme tokens in app/globals.css.
 const caps = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]';
@@ -48,6 +49,35 @@ export default function ActivityPage() {
             ))}
           </div>
         </fieldset>
+
+        {a.kind === 'other' && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className={`${caps} mb-2`}>What sport?</legend>
+            <div className="flex flex-wrap gap-2">
+              {[...SPORT_OPTIONS, SPORT_OTHER].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={a.sportChoice === s}
+                  className={chip(a.sportChoice === s)}
+                  onClick={() => a.setSportChoice(s)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            {a.sportChoice === SPORT_OTHER && (
+              <input
+                className={input}
+                aria-label="Sport name"
+                placeholder="e.g. Pilates"
+                maxLength={MAX_SPORT_LENGTH}
+                value={a.sportText}
+                onChange={(e) => a.setSportText(e.target.value)}
+              />
+            )}
+          </fieldset>
+        )}
 
         <label className="flex flex-col gap-1.5">
           <span className={caps}>Minutes</span>

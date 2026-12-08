@@ -5,6 +5,7 @@ export const MAX_MACRO_G = 500;
 export const MAX_NAME_LENGTH = 80;
 export const MIN_ACTIVITY_MINUTES = 1;
 export const MAX_ACTIVITY_MINUTES = 300;
+export const MAX_SPORT_LENGTH = 40;
 
 // Parses a whole number from a text input. Returns null when it is not a whole number in range.
 export function parseWhole(value: string, min: number, max: number): number | null {

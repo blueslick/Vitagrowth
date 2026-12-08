@@ -55,6 +55,13 @@ interface DaySummary {
   mood?: number;
 }
 
+// "badminton" for an Other entry with a sport, otherwise the kind. The sport is typed by the user,
+// so it is flattened to one short line before it goes into the coach prompt.
+function activityName(a: { kind: string; sport?: unknown }): string {
+  const sport = typeof a.sport === 'string' ? a.sport.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+  return a.kind === 'other' && sport ? sport.toLowerCase() : a.kind;
+}
+
 function summarise(log: LogEntry[], today: string) {
   const from = shiftDate(today, -6);
   const days: Record<string, DaySummary> = {};
@@ -77,7 +84,7 @@ function summarise(log: LogEntry[], today: string) {
     today: {
       meals: todayEntries.flatMap((e) => (e.type === 'meal' ? [e.data.name] : [])),
       activities: todayEntries.flatMap((e) =>
-        e.type === 'activity' ? [`${e.data.minutes} min ${e.data.kind}`] : [],
+        e.type === 'activity' ? [`${e.data.minutes} min ${activityName(e.data)}`] : [],
       ),
       breathing: todayEntries.some((e) => e.type === 'breathing'),
     },

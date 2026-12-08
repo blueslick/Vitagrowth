@@ -27,6 +27,7 @@ export interface Meal {
 export interface ActivityLog {
   kind: 'walk' | 'run' | 'gym' | 'cycle' | 'other';
   minutes: number; effort: 'easy' | 'medium' | 'hard';
+  sport?: string;                       // only when kind is 'other': what the activity was, e.g. 'Badminton'
 }
 
 export type LogEntry = { id: string; date: string } & (
